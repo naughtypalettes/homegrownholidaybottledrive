@@ -34,7 +34,7 @@ The hero's starfield, the bunting and the city skyline are **inline SVG** in `in
 --red:    #ce5352;  /* primary buttons, eyebrow labels; white text only at ≥20px bold */
 --yellow: #edbe69;  /* accents on navy, key facts strip, progress bar */
 --blue:   #5595a6;  /* decoration only, never behind body text */
---green:  #123f3c;  /* "Where the money goes" section, step 4 block */
+--green:  #123f3c;  /* step 4 block */
 --ink-muted: #33405a; /* secondary text on cream or white */
 ```
 
@@ -50,11 +50,10 @@ The hero's starfield, the bunting and the city skyline are **inline SVG** in `in
 4. **How it works** `#how`: four cards (Sign up → Check your email → Bags out Thursday → We collect).
 5. **Book a pickup** `#book`: the sign-up form (section 5) and a sidebar: next pickup "Thu · Dec 10", what we take, link to My pickup, link to business partners.
 6. **Why it matters** (snow): research copy and three stat cards (all placeholders).
-7. **Where the money goes** (green): segmented breakdown bar and legend (placeholders), plus the no-tax-receipt note.
-8. **For businesses** `#partners`: perks list, a "Partner with us" button, and a six-slot partner logo grid. Hide the grid until at least 3 venues have signed on.
-9. **FAQ** (snow): six `<details>` items; the first is open by default.
-10. **Closing call to action** (navy): falling snow, tree and snowman, "Book a pickup" and "Share this page".
-11. **Footer** (deep navy): four columns plus the non-profit and privacy line.
+7. **For businesses** `#partners`: perks list, a "Partner with us" button, and a six-slot partner logo grid. Hide the grid until at least 3 venues have signed on.
+8. **FAQ** (snow): six `<details>` items; the first is open by default.
+9. **Closing call to action** (navy): falling snow, tree and snowman, "Book a pickup" and "Share this page".
+10. **Footer** (deep navy): four columns plus the non-profit and privacy line.
 
 ## 5. Booking form = the web app's sign-up step
 
@@ -103,7 +102,7 @@ All motion is CSS in the `<style>` block. Keep it pixel-style: `steps()` timing,
 | `hg-lift`, `hg-num` | White cards | Lift on hover; step number wiggles. |
 | `hg-icon` | Facts strip | Icons hop in sequence. |
 | `hg-blink` | "Thu · Dec 10" | Blinking red pixel dot. |
-| `hg-reveal`, `hg-grow` | Section content, money bar | Scroll-linked reveal via `animation-timeline: view()` inside `@supports`; browsers without it show the content statically. An IntersectionObserver fallback is fine if you want it everywhere. |
+| `hg-reveal`, `hg-grow` | Section content | Scroll-linked reveal via `animation-timeline: view()` inside `@supports`; browsers without it show the content statically. An IntersectionObserver fallback is fine if you want it everywhere. |
 
 Required: keep the `prefers-reduced-motion: reduce` rule, which stops all motion and hides snow, sparkles and flash. Keep the `hg-still` class, which does the same as a manual switch. Decorative layers stay `aria-hidden` and `pointer-events: none`.
 
@@ -124,14 +123,13 @@ Everything in `[BRACKETS]` is unconfirmed. Leave it visible, or make it easy to 
 - `[$ RAISED]`, `[N] households`, `[N] businesses`: update after each depot run. The goal of **$2,500** is the meeting minimum; **ASK** whether it's final.
 - `[END DATE]`, `[TIME]` (bags-out time), `[CUTOFF]` (weekly sign-up cutoff).
 - `[STAT]` ×3 and the research copy: from Katie's research.
-- `[BUCKET 1–4]` and `[%]`: the fund breakdown from the board.
 - `[CONFIRM …]` items: accepted containers, any rules for preparing them, final zones.
 - `[BOTTLE DRIVE EMAIL]`, partner `[LOGO]`s. Tagline choice: "Cans for Creatives" or "Cans for Creation" (not used on the page yet).
 - **Open question:** Dec 24 and Dec 31 are Thursdays (Christmas Eve and New Year's Eve). Run, move, or skip?
 
 ## 8. Rules that don't change
 
-- Homegrown is **not a registered charity**: no tax receipts. Keep that line in the FAQ, the money section and the footer.
+- Homegrown is **not a registered charity**: no tax receipts. Keep that line in the FAQ and the footer. (The "Where the money goes" section was removed at the owner's request.)
 - Everything stays **in-house**: no SkipTheDepot and no SMS. Email only.
 - Privacy: addresses and contact details go only to the pickup team and are deleted after the campaign.
 - Accessibility: real `<label>`s, 44px minimum tap targets, visible focus, colour contrast of at least 4.5:1 for text (red only at ≥20px bold with white text), and `alt=""` on decorative art.

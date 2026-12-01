@@ -66,14 +66,9 @@ var SETTINGS_SEED = [
   ['contact_email', '', '[BOTTLE DRIVE EMAIL] Public contact address. Also the reply-to on donor emails.'],
   ['site_url', '', 'Web address of the bottle drive page (e.g. https://example.org/bottle-drive). Used for the My pickup link in emails.'],
   ['research_1', 'In a 2024 national survey of 7,255 artists and arts groups, 89% reported mental health and well-being challenges, and almost half called them significant or extensive. Seven in ten described their finances as unstable, as costs rise faster than income. For Deaf and disabled, gender-diverse, 2SLGBTQI+ and young artists, serious challenges reach 64% to 71%.', 'Why it matters, paragraph 1. Source: Canada Council for the Arts, Arts Community Pulse Survey (Dec 2024).'],
-  ['research_2', '', '[WHAT THE SUPPORTS ARE]'],
   ['stat_1', '89%', 'Card 1 number'], ['stat_1_label', 'of artists report mental health challenges · Canada Council Pulse Survey, 2024', 'Card 1: what it measures · source'],
   ['stat_2', '95%', 'Card 2 number'], ['stat_2_label', 'find it challenging to keep working in the arts · Canada Council Pulse Survey, 2024', 'Card 2: what it measures · source'],
   ['stat_3', '71%', 'Card 3 number'], ['stat_3_label', 'call their finances unstable · Canada Council Pulse Survey, 2024', 'Card 3: what it measures · source'],
-  ['bucket_1', '', '[BUCKET 1] name'], ['bucket_1_pct', '', 'Bucket 1 %'],
-  ['bucket_2', '', '[BUCKET 2] name'], ['bucket_2_pct', '', 'Bucket 2 %'],
-  ['bucket_3', '', '[BUCKET 3] name'], ['bucket_3_pct', '', 'Bucket 3 %'],
-  ['bucket_4', '', '[BUCKET 4] name'], ['bucket_4_pct', '', 'Bucket 4 %'],
   ['partners', '', 'One venue per line: Name | logo URL | website. The logo grid appears once 3+ are listed.'],
   ['partner_link', '', 'Where "Partner with us" goes (form or mailto:). Blank = email the contact address.']
 ];

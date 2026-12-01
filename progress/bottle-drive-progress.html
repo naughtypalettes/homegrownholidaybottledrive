@@ -1,0 +1,300 @@
+<title>Bottle Drive Progress</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: one 880px column; a navy status band, then checklist groups as square-cornered cards with hard offset shadows (Homegrown site style). */
+:root {
+  --bg: #f4f3da; --surface: #ffffff; --fg: #101e37; --muted: #33405a;
+  --line: #0a1428; --shadow: #0a1428; --band: #101e37; --band-fg: #f4f3da;
+  --accent: #ce5352; --accent-ink: #a8393a; --yellow: #edbe69; --done: #123f3c; --done-bg: #dcede9;
+  --chip: #dcede9;
+  --display: 'Silkscreen', 'Courier New', monospace;
+  --body: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0a1428; --surface: #101e37; --fg: #f4f3da; --muted: #b9c2cf;
+  --line: #2b3b5c; --shadow: #000000; --band: #101e37; --band-fg: #f4f3da;
+  --accent: #e07574; --accent-ink: #f09a99; --yellow: #edbe69; --done: #8fd1c3; --done-bg: #123f3c;
+  --chip: #1c2c4b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0a1428; --surface: #101e37; --fg: #f4f3da; --muted: #b9c2cf;
+  --line: #2b3b5c; --shadow: #000000; --band: #101e37; --band-fg: #f4f3da;
+  --accent: #e07574; --accent-ink: #f09a99; --yellow: #edbe69; --done: #8fd1c3; --done-bg: #123f3c;
+  --chip: #1c2c4b; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.band { background: var(--band); color: var(--band-fg); border-bottom: 3px solid var(--line); }
+.band .wrap { padding-block: 40px 36px; display: grid; gap: 20px; }
+.eyebrow { font-family: var(--display); font-size: 16px; color: var(--yellow); letter-spacing: .04em; margin: 0; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 6vw, 44px); line-height: 1.1; margin: 0; text-wrap: balance; }
+.lede { margin: 0; max-width: 62ch; color: var(--band-fg); opacity: .9; }
+.stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.stat { border: 3px solid var(--yellow); padding: 10px 14px; min-width: 0; }
+.stat b { display: block; font-family: var(--display); font-size: 24px; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 14px; }
+.meter { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 520px; }
+.meter i { height: 14px; background: #2b3b5c; }
+.meter i.on { background: var(--yellow); }
+.meter-label { font-size: 14px; margin: 6px 0 0; }
+
+main .wrap { padding-block: 40px 64px; display: grid; gap: 40px; }
+h2 { font-family: var(--display); font-size: 22px; margin: 0; text-wrap: balance; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+.sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
+.card { background: var(--surface); border: 3px solid var(--line); box-shadow: 6px 6px 0 var(--shadow); }
+.card.urgent { box-shadow: 6px 6px 0 var(--accent); }
+.group + .group { border-top: 3px solid var(--line); }
+.group h3 { font-family: var(--body); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; padding: 14px 18px 4px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.item { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 12px 18px; align-items: start; }
+.item + .item { border-top: 1px dashed var(--line); }
+.item input { width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--done); cursor: pointer; }
+.item input:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.item label { cursor: pointer; min-width: 0; display: grid; gap: 4px; }
+.item .t { font-weight: 700; }
+.item .d { color: var(--muted); font-size: 15px; }
+.item code { font-size: 14px; background: var(--chip); padding: 0 4px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.tag { border: 2px solid var(--line); padding: 0 6px; font-weight: 700; }
+.who { color: var(--muted); }
+.tick-by { color: var(--done); font-weight: 700; }
+.item.is-done .t { text-decoration: line-through; text-decoration-thickness: 2px; }
+.item.is-done { background: var(--done-bg); }
+.done-list li { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 10px 18px; }
+.done-list li + li { border-top: 1px dashed var(--line); }
+.check { font-family: var(--display); color: var(--done); font-weight: 700; }
+.note { font-size: 14px; color: var(--muted); margin: 0; }
+.status { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.5em; }
+footer .wrap { padding-block: 0 48px; }
+@media (prefers-reduced-motion: no-preference) { .item { transition: background-color .2s steps(3); } }
+</style>
+
+<header class="band">
+  <div class="wrap">
+    <p class="eyebrow">Homegrown Holiday Bottle Drive</p>
+    <h1>Bottle Drive Progress</h1>
+    <p class="lede">Where the bottle drive site stands as of Tue Dec 1, 2026, and what's left before the first Thursday pickup. Tick an item when it's done: everyone on this page sees the same list.</p>
+    <div class="stats">
+      <div class="stat"><b>Dec 10</b><span>First pickup (Thursday)</span></div>
+      <div class="stat"><b id="days-left">9</b><span>days to go</span></div>
+      <div class="stat"><b id="launch-left">–</b><span>launch tasks open</span></div>
+      <div class="stat"><b id="all-left">–</b><span>tasks open in total</span></div>
+    </div>
+    <div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <p class="meter-label" id="meter-label">Loading ticks…</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <section aria-labelledby="done-h">
+      <div class="sec-head"><h2 id="done-h">Done so far</h2><p>Built and connected</p></div>
+      <div class="card">
+        <ul class="done-list">
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Landing page</b> built from the approved mockup, with animations, reduced-motion support and phone layout.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Booking form</b> checks every field and both consents, creates an <code>HG-XXXX</code> pickup code and shows the confirmation screen.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>My pickup page</b>: donors look up their code to skip a week, edit details, change email preferences or stop pickups.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Google Sheet backend</b> (Apps Script) saves sign-ups, stores each consent with its own timestamp, sends the confirmation email from Gmail and is connected to the site.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>Placeholders editable without code</b>: every <code>[BRACKET]</code> on the page is a row in the Sheet's Settings tab.</span></li>
+          <li><span class="check" aria-hidden="true">✓</span><span><b>"Why it matters" stats</b> filled from the Canada Council's 2024 Arts Community Pulse Survey (still to be checked by Katie, below).</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="launch-h">
+      <div class="sec-head"><h2 id="launch-h">Needed before Dec 10</h2><p>Donors see these on the page or in their confirmation email</p></div>
+      <div class="card urgent" id="launch"></div>
+    </section>
+
+    <section aria-labelledby="later-h">
+      <div class="sec-head"><h2 id="later-h">During the campaign</h2><p>Can follow after launch</p></div>
+      <div class="card" id="later"></div>
+    </section>
+
+    <p class="status" id="status" role="status"></p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="note">Setting names in <code>code</code> are rows in the Sheet's Settings tab. Leave a row blank to keep showing the placeholder, or enter "-" to hide it.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var LISTS = {
+    launch: [
+      { group: 'Decisions', items: [
+        { id: 'host', t: 'Choose where the page lives', d: 'WordPress, Squarespace, Wix or a static folder such as /bottle-drive on Homegrown\'s domain.', who: 'Amar' },
+        { id: 'sender', t: 'Confirm the email sender and Sheet owner', d: 'The build sends from Gmail through the Sheet. Confirm that (or switch to Kit) and which Homegrown account owns the Sheet.', who: 'Amar' },
+        { id: 'holidays', t: 'Decide on Dec 24 and Dec 31', d: 'Both are Thursdays (Christmas Eve and New Year\'s Eve). Run, move or skip? Skipped dates go in <code>skip_dates</code>.', who: 'Team' },
+        { id: 'cutoff', t: 'Set the weekly sign-up cutoff', d: '<code>cutoff_day</code> and <code>cutoff_time</code>. Until set, sign-ups close at 11:59 pm the Wednesday before. That is a stand-in, not a decision.', who: 'Team' },
+        { id: 'time', t: 'Set the bags-out time', d: '<code>bags_out_time</code>, e.g. "8 am". Shown 3 times on the page, in the confirmation email and on My pickup.', who: 'Team' }
+      ]},
+      { group: 'Pickup details', items: [
+        { id: 'zones', t: 'Confirm the zones', d: '<code>zones</code> (menu options, now South, North, East, West, Downtown) and <code>zones_note</code> for the FAQ.', who: 'Team' },
+        { id: 'accepted', t: 'Confirm what containers we take', d: '<code>accepted_list</code>, shown in the FAQ "What can I donate?"', who: 'Team' },
+        { id: 'prep', t: 'Confirm any prep rules', d: '<code>prep_rules</code>, shown in the "What we take" box. Enter "-" if there are none.', who: 'Team' }
+      ]},
+      { group: 'Contact and links', items: [
+        { id: 'email', t: 'Set the bottle drive email', d: '<code>contact_email</code>. Shown in the FAQ, footer and My pickup, and used as the reply-to on donor emails.', who: 'Amar' },
+        { id: 'siteurl', t: 'Set the page\'s web address', d: '<code>site_url</code>. Needed for the My pickup link in emails.', who: 'Amar' },
+        { id: 'navlinks', t: 'Fill in the header and footer links', d: 'Home, About, Programs, Events, Sparks, Discord and email list are still "#" in <code>js/config.js</code>.', who: 'Amar' }
+      ]},
+      { group: 'Go live', items: [
+        { id: 'testemail', t: 'Send a test confirmation email', d: 'Bottle drive menu in the Sheet → "Send a test confirmation email to me". Check the code, first Thursday and bags-out time read correctly.', who: 'Amar' },
+        { id: 'testsignup', t: 'Do one real test sign-up end to end', d: 'Book a pickup on the live page, check the Sheet row, the email and My pickup, then delete the test row.', who: 'Amar' },
+        { id: 'publish', t: 'Publish the page', d: 'Upload the site folder to the chosen host and check the #book, #how and #partners links.', who: 'Amar' }
+      ]}
+    ],
+    later: [
+      { group: 'Numbers to update after each depot run', items: [
+        { id: 'raised', t: 'Update the amount raised', d: '<code>raised</code>. Fills the 20-block progress bar against the goal.', who: 'Team' },
+        { id: 'counts', t: 'Update households and businesses', d: '<code>households</code> and <code>businesses</code> in the hero card.', who: 'Team' },
+        { id: 'goal', t: 'Confirm the $2,500 goal is final', d: 'Set as the meeting minimum.', who: 'Amar' },
+        { id: 'enddate', t: 'Set the end date', d: '<code>end_date</code>, the last pickup Thursday.', who: 'Team' }
+      ]},
+      { group: 'Content from the board and Katie', items: [
+        { id: 'buckets', t: 'Fund breakdown', d: '<code>bucket_1</code> to <code>bucket_4</code> and their percentages, for "Where the money goes".', who: 'Board' },
+        { id: 'supports', t: 'Describe the supports', d: '<code>research_2</code>: what the money pays for, e.g. counselling subsidies or peer support.', who: 'Board' },
+        { id: 'stats', t: 'Check the three stats and research paragraph', d: 'Filled from the Canada Council survey. The brief says these come from Katie\'s research.', who: 'Katie' },
+        { id: 'tagline', t: 'Pick a tagline', d: '"Cans for Creatives" or "Cans for Creation". Not on the page yet.', who: 'Team' }
+      ]},
+      { group: 'Business partners', items: [
+        { id: 'partners', t: 'Add partner venues', d: '<code>partners</code>, one per line: Name | logo URL | website. The logo grid appears once 3 are listed.', who: 'Amar' },
+        { id: 'partnerlink', t: 'Set the "Partner with us" link', d: '<code>partner_link</code>. If blank it emails the contact address.', who: 'Amar' }
+      ]},
+      { group: 'Next build phase', items: [
+        { id: 'driver', t: 'Driver and team view', d: 'Filter by city, zone and date, mark Collected or Bags not out, behind a login. The team works in the Sheet until then.', who: 'Build' },
+        { id: 'followups', t: 'Thank-you and rebook emails', d: 'Sent automatically when a pickup is marked collected or bags not out.', who: 'Build' },
+        { id: 'deletedata', t: 'Delete personal data after the campaign', d: 'Bottle drive menu → "Delete personal data".', who: 'Amar' }
+      ]}
+    ]
+  };
+
+  var state = {};          // id -> {done, by, at}
+  var names = {};          // user id -> name
+  var db = null, user = null, canWrite = false;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function allItems(key) {
+    var out = [];
+    LISTS[key].forEach(function (g) { g.items.forEach(function (i) { out.push(i); }); });
+    return out;
+  }
+
+  function build(key) {
+    var card = $(key);
+    LISTS[key].forEach(function (g) {
+      var div = document.createElement('div'); div.className = 'group';
+      var h = document.createElement('h3'); h.textContent = g.group; div.appendChild(h);
+      var ul = document.createElement('ul');
+      g.items.forEach(function (it) {
+        var li = document.createElement('li'); li.className = 'item'; li.id = 'row-' + it.id;
+        li.innerHTML =
+          '<input type="checkbox" id="cb-' + it.id + '" disabled>' +
+          '<label for="cb-' + it.id + '"><span class="t"></span><span class="d">' + it.d + '</span>' +
+          '<span class="tags"><span class="tag who"></span><span class="tick-by"></span></span></label>';
+        li.querySelector('.t').textContent = it.t;
+        li.querySelector('.who').textContent = it.who;
+        li.querySelector('input').addEventListener('change', function (e) { toggle(it.id, e.target.checked); });
+        ul.appendChild(li);
+      });
+      div.appendChild(ul); card.appendChild(div);
+    });
+  }
+
+  function fmtDate(iso) {
+    try { return new Date(iso).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }); } catch (e) { return ''; }
+  }
+
+  function render() {
+    ['launch', 'later'].forEach(function (key) {
+      allItems(key).forEach(function (it) {
+        var s = state[it.id] || {};
+        var row = $('row-' + it.id), cb = $('cb-' + it.id);
+        cb.checked = !!s.done;
+        cb.disabled = !canWrite;
+        row.classList.toggle('is-done', !!s.done);
+        var by = row.querySelector('.tick-by');
+        by.textContent = s.done ? 'Done' + (s.by && names[s.by] ? ' · ' + names[s.by] : '') + (s.at ? ' · ' + fmtDate(s.at) : '') : '';
+      });
+    });
+    var L = allItems('launch'), A = L.concat(allItems('later'));
+    var open = function (arr) { return arr.filter(function (i) { return !(state[i.id] && state[i.id].done); }).length; };
+    var lo = open(L), ao = open(A);
+    $('launch-left').textContent = lo;
+    $('all-left').textContent = ao;
+    var doneN = L.length - lo, cells = Math.round(doneN / L.length * 20), m = $('meter');
+    m.innerHTML = '';
+    for (var i = 0; i < 20; i++) { var c = document.createElement('i'); if (i < cells) c.className = 'on'; m.appendChild(c); }
+    $('meter-label').textContent = doneN + ' of ' + L.length + ' launch tasks done';
+  }
+
+  function daysLeft() {
+    var now = new Date(), launch = new Date(2026, 11, 10);
+    var d = Math.ceil((launch - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    $('days-left').textContent = d > 0 ? d : 0;
+  }
+
+  async function resolveNames() {
+    if (!user || !user.profiles) return;
+    var ids = Object.keys(state).map(function (k) { return state[k].by; }).filter(Boolean);
+    if (!ids.length) return;
+    try {
+      var ps = await user.profiles(ids);
+      ids.forEach(function (id) { names[id] = (ps[id] && ps[id].name) || 'Someone'; });
+      render();
+    } catch (e) {}
+  }
+
+  async function toggle(id, done) {
+    if (!db) return;
+    var me = null;
+    try { me = user ? await user.id() : null; } catch (e) {}
+    var prev = state[id];
+    state[id] = { done: done, by: me, at: new Date().toISOString() };
+    render();
+    try {
+      await db.doc('checks/' + id).set(state[id]);
+      $('status').textContent = '';
+    } catch (e) {
+      state[id] = prev; render();
+      $('status').textContent = 'That tick wasn\'t saved: you may have view-only access to this page. Ask Amar for Contributor access.';
+    }
+  }
+
+  build('launch'); build('later'); daysLeft(); render();
+  $('meter-label').textContent = 'Loading ticks…';
+
+  (async function () {
+    if (!window.claude || !window.claude.use) { $('meter-label').textContent = 'Ticks can\'t be loaded in this view.'; return; }
+    var timer = setTimeout(function () { $('status').textContent = 'Ticks are taking a while to load. Showing the list without them.'; }, 10000);
+    try { user = await window.claude.use('user'); } catch (e) { user = null; }
+    try { db = await window.claude.use('db'); } catch (e) { db = null; }
+    if (!db) {
+      clearTimeout(timer);
+      $('meter-label').textContent = 'Sign in to claude.ai to see and save ticks.';
+      return;
+    }
+    try { var c = user && user.can ? await user.can('data.write') : null; canWrite = c !== false; } catch (e) { canWrite = true; }
+    db.collection('checks').onSnapshot(function (snap) {
+      clearTimeout(timer);
+      var next = {};
+      snap.docs.forEach(function (d) { var v = d.data(); if (v) next[d.id] = { done: !!v.done, by: v.by || null, at: v.at || null }; });
+      state = next; render(); resolveNames();
+      if (!canWrite) $('status').textContent = 'You have view-only access, so you can see ticks but not change them.';
+    }, function () {
+      clearTimeout(timer);
+      $('status').textContent = 'Ticks couldn\'t be loaded. Reload the page to try again.';
+    });
+  })();
+})();
+</script>

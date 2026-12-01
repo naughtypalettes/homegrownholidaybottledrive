@@ -29,7 +29,7 @@ input,select,textarea,button{font:inherit}
 @keyframes hghop{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-10px)}90%{transform:translateY(-4px)}}
 .hg-tree{animation:hgtree 3s steps(2) infinite}
 @keyframes hgtree{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12)}}
-.hg-flash{position:absolute;z-index:2;width:56px;height:56px;margin:-28px 0 0 -28px;background:#ffffff;box-shadow:0 0 0 8px rgba(255,255,255,.5),0 0 0 16px rgba(255,255,255,.2);opacity:0;animation:hgflash 5s steps(1) 2s infinite;pointer-events:none}
+.hg-flash{position:absolute;z-index:2;width:8px;height:8px;margin:-4px 0 0 -4px;background:#ffffff;box-shadow:8px 0 0 #ffffff,-8px 0 0 #ffffff,0 8px 0 #ffffff,0 -8px 0 #ffffff,16px 0 0 #f4f3da,-16px 0 0 #f4f3da,0 16px 0 #f4f3da,0 -16px 0 #f4f3da,8px 8px 0 rgba(244,243,218,.6),-8px 8px 0 rgba(244,243,218,.6),8px -8px 0 rgba(244,243,218,.6),-8px -8px 0 rgba(244,243,218,.6);opacity:0;animation:hgflash 5s steps(1) 2s infinite;pointer-events:none}
 @keyframes hgflash{0%,94%,100%{opacity:0}95%,97%{opacity:1}}
 .hg-win{position:absolute;width:8px;height:8px;background:#edbe69;animation:hgwin 5s steps(1) infinite}
 @keyframes hgwin{0%,40%{opacity:1}41%,100%{opacity:0}}

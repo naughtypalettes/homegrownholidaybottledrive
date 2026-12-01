@@ -7,7 +7,6 @@
   /* ---------- parts of the page driven by the Settings tab ---------- */
   HG.onSettings = function (s) {
     renderProgress(s);
-    renderBuckets(s);
     renderPartners(s);
     renderZones(s);
     var link = $('#hg-partner-link');
@@ -37,17 +36,6 @@
         : '<span style="flex: 1 1 0; height: 22px; background: #2a3a57"></span>';
     }
     bar.innerHTML = html;
-  }
-
-  function renderBuckets(s) {
-    var all = true;
-    for (var n = 1; n <= 4; n++) {
-      var pct = num(s['bucket_' + n + '_pct']), seg = $('[data-bucket="' + n + '"]');
-      if (pct === null) { all = false; continue; }
-      if (seg) seg.style.flex = pct + ' 1 0';
-    }
-    var note = $('#hg-split-note');
-    if (note) note.hidden = all;
   }
 
   // One partner per line in the Settings tab: Name | logo URL | website (logo and website optional)

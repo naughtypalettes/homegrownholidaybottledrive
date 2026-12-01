@@ -181,9 +181,33 @@ textarea.hg-input{padding:14px;min-height:104px;resize:vertical}
 .hg-stop .hg-button--small{flex:1 1 auto}
 .hg-stop .hg-result{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-weight:700}
 .hg-tag--ok{background:var(--navy);color:var(--cream)}
-.hg-tablewrap{overflow-x:auto;border:3px solid var(--deep);background:#ffffff;box-shadow:8px 8px 0 var(--deep)}
+.hg-tablewrap{position:relative;overflow-x:auto;border:3px solid var(--deep);background:#ffffff;box-shadow:8px 8px 0 var(--deep)}
 .hg-table{border-collapse:collapse;width:100%;min-width:860px;font-size:15px}
 .hg-table th,.hg-table td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:2px solid rgba(16,30,55,.15)}
 .hg-table th{background:var(--navy);color:var(--cream);font-family:'Silkscreen',monospace;font-weight:400;font-size:16px;white-space:nowrap}
 .hg-table td.hg-mono{font-family:'Silkscreen',monospace;white-space:nowrap}
 .hg-table tr.is-stopped td{color:var(--ink-muted);background:var(--cream)}
+
+/* -------- Admin page (admin.html) -------- */
+.ad-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px;align-items:start}
+.ad-big{margin:0 0 16px;font-family:'Silkscreen',monospace;font-weight:700;font-size:32px;line-height:1.1}
+.ad-big .hg-hint{font-size:18px;font-weight:400}
+.ad-bar{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin:0 0 22px;padding:4px;border:3px solid var(--deep);background:var(--navy)}
+.ad-bar span{height:16px;background:#2a3a57}
+.ad-bar span.is-on{background:var(--yellow)}
+.ad-inline{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.ad-inline .hg-field{flex:1 1 180px}
+.ad-inline .hg-button{margin-top:33px}
+.ad-tally{list-style:none;margin:0;padding:0}
+.ad-tally li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:2px solid rgba(16,30,55,.15);font-size:16px}
+.ad-tally li:last-child{border-bottom:0}
+.ad-tally strong{font-family:'Silkscreen',monospace}
+.ad-group{border:3px solid var(--deep);background:#ffffff;box-shadow:8px 8px 0 var(--deep);margin:0 0 36px;padding:20px clamp(18px,3vw,32px) 28px;min-width:0}
+.ad-group legend{float:left;width:100%;margin:0 0 16px;padding:0}
+.ad-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:22px 24px;clear:both}
+.ad-fields .ad-wide{grid-column:1/-1}
+.ad-fields label .hg-tag{font-family:'Atkinson Hyperlegible',sans-serif;font-weight:700;font-size:13px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.ad-savebar{position:sticky;bottom:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;padding:14px 18px;background:var(--navy);color:var(--cream);border:3px solid var(--deep)}
+.ad-savebar #ad-dirty{font-weight:700}
+.ad-savebar .hg-linkbtn{color:var(--cream)}
+.ad-cell{min-height:44px;min-width:140px}

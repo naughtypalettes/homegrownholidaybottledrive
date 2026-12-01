@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Holiday Bottle Drive · Homegrown</title>
+<meta name="description" content="Admin page for the Homegrown Holiday Bottle Drive.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a1428">
+<link rel="stylesheet" href="css/hg.css">
+</head>
+<body>
+<!-- Admin: overview, site content (Settings tab), sign-ups, team. Username + password checked by Apps Script (js/admin.js). Not linked from the public pages. -->
+<a class="hg-skip" href="#main">Skip to content</a>
+<div class="hg-root hg-moving">
+<header style="background: #0a1428; border-bottom: 3px solid #101e37">
+<div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="./" aria-label="Bottle drive page" style="display: block; flex: none"><img src="assets/homegrown-logo.png" alt="Homegrown Arts &amp; Media Collective" style="display: block; height: 44px; width: auto"></a>
+<p style="margin: 0; flex: 1 1 200px; font-family: 'Silkscreen', monospace; font-size: 18px; color: #edbe69">Admin</p>
+<div id="ad-who" hidden style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: #f4f3da"><span id="ad-name" style="font-weight: 700"></span><a href="team.html" class="hg-on-dark" style="color: #f4f3da; font-weight: 700; min-height: 44px; display: inline-flex; align-items: center">Pickup team page</a><button type="button" class="hg-linkbtn" data-signout style="color: #f4f3da">Sign out</button></div>
+</div>
+</header>
+<main id="main">
+
+<!-- Sign in -->
+<section id="ad-login" style="background: #101e37; color: #f4f3da; padding: 64px 0 96px">
+<div class="hg-wrap">
+<h1 style="margin: 0 0 12px; font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.1">Admin sign-in</h1>
+<p style="margin: 0 0 36px; max-width: 620px; font-size: 19px; line-height: 1.5">For the bottle drive organisers. This page shows donor contact details: don’t share or screenshot them.</p>
+<div class="hg-card" style="max-width: 560px">
+<form id="ad-login-form" novalidate style="display: flex; flex-direction: column; gap: 20px">
+<div class="hg-field"><label for="ad-user">Username</label><input class="hg-input" id="ad-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="ad-user-err"><span class="hg-error" id="ad-user-err"></span></div>
+<div class="hg-field"><label for="ad-pass">Password</label><input class="hg-input" id="ad-pass" type="password" autocomplete="current-password" required aria-describedby="ad-pass-err"><span class="hg-error" id="ad-pass-err"></span>
+<label class="hg-check" style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; font-size: 16px"><input type="checkbox" id="ad-show" style="width: 20px; height: 20px; margin: 0; accent-color: #ce5352"> Show password</label></div>
+<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Sign in</button></div>
+</form>
+<div id="ad-login-alert" class="hg-alert" role="alert" tabindex="-1" hidden style="margin-top: 20px"></div>
+</div>
+</div>
+</section>
+
+<!-- Signed in -->
+<div id="ad-app" hidden>
+<section style="background: #101e37; color: #f4f3da; padding: 36px 0 32px">
+<div class="hg-wrap">
+<div id="ad-preview" class="hg-alert" hidden style="margin-bottom: 24px; max-width: 760px"><strong>Preview only</strong>This page isn’t connected to the Google Sheet, so it shows sample data and any username and password work. Nothing is saved.</div>
+<div class="hg-tabs" role="tablist" aria-label="Admin views">
+<button type="button" role="tab" id="tab-overview" aria-controls="ad-overview" aria-selected="true">Overview</button>
+<button type="button" role="tab" id="tab-content" aria-controls="ad-content" aria-selected="false" tabindex="-1">Site content</button>
+<button type="button" role="tab" id="tab-signups" aria-controls="ad-signups" aria-selected="false" tabindex="-1">Sign-ups</button>
+<button type="button" role="tab" id="tab-team" aria-controls="ad-team" aria-selected="false" tabindex="-1">Team</button>
+</div>
+</div>
+</section>
+
+<!-- Overview -->
+<section id="ad-overview" role="tabpanel" aria-labelledby="tab-overview" style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 24px">
+<h1 id="ad-overview-title" tabindex="-1" class="hg-h3">Overview</h1>
+<button type="button" class="hg-button hg-button--ghost hg-button--small" data-refresh>Refresh</button>
+</div>
+<div id="ad-ov-body"><p style="margin: 0; font-size: 18px">Loading…</p></div>
+</div>
+</section>
+
+<!-- Site content: the Settings tab -->
+<section id="ad-content" role="tabpanel" aria-labelledby="tab-content" hidden style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<h1 id="ad-content-title" tabindex="-1" class="hg-h3" style="margin: 0 0 12px">Site content</h1>
+<p style="margin: 0 0 28px; max-width: 760px; font-size: 17px; line-height: 1.5">These are the rows of the Sheet’s <strong>Settings</strong> tab. A blank value keeps the <code>[PLACEHOLDER]</code> on the page; a single <code>-</code> hides it. Changes show on the site within about a minute.</p>
+<form id="ad-settings-form" novalidate>
+<div id="ad-settings"><p style="margin: 0; font-size: 18px">Loading…</p></div>
+<div class="ad-savebar" id="ad-savebar" hidden>
+<span id="ad-dirty" aria-live="polite"></span>
+<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Save changes</button><button type="button" class="hg-linkbtn" data-discard>Discard</button></div>
+</div>
+</form>
+<div id="ad-settings-alert" class="hg-alert" role="alert" tabindex="-1" hidden style="margin-top: 20px; max-width: 760px"></div>
+</div>
+</section>
+
+<!-- Sign-ups -->
+<section id="ad-signups" role="tabpanel" aria-labelledby="tab-signups" hidden style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<h1 id="ad-signups-title" tabindex="-1" class="hg-h3" style="margin: 0 0 20px">Sign-ups</h1>
+<div class="hg-filters">
+<div class="hg-field"><label for="s-q">Search</label><input class="hg-input" id="s-q" type="search" placeholder="Name, code, address or email"></div>
+<div class="hg-field"><label for="s-city">City</label><select class="hg-input" id="s-city"><option value="">All cities</option><option>Calgary</option><option>Red Deer</option></select></div>
+<div class="hg-field"><label for="s-zone">Area</label><select class="hg-input" id="s-zone"><option value="">All areas</option></select></div>
+<div class="hg-field"><label for="s-status">Status</label><select class="hg-input" id="s-status"><option value="">Any status</option><option value="active">On pickups</option><option value="stopped">Stopped</option><option>registered</option><option>confirmed</option><option>collected</option><option>counted</option><option>bags_not_out</option></select></div>
+</div>
+<div id="ad-s-stats" class="hg-stats" aria-live="polite"></div>
+<div class="hg-actions" style="margin: 0 0 24px"><button type="button" class="hg-button hg-button--ghost hg-button--small" data-export-signups>Export sign-ups (CSV)</button></div>
+<div class="hg-tablewrap" tabindex="0" role="region" aria-labelledby="ad-signups-title"><table class="hg-table"><thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Address</th><th scope="col">City · area</th><th scope="col">Bags</th><th scope="col">How often</th><th scope="col">Consent</th><th scope="col">Status</th><th scope="col">Collected</th><th scope="col"><span class="hg-sr">Actions</span></th></tr></thead><tbody id="ad-s-rows"></tbody></table></div>
+</div>
+</section>
+
+<!-- Team -->
+<section id="ad-team" role="tabpanel" aria-labelledby="tab-team" hidden style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<h1 id="ad-team-title" tabindex="-1" class="hg-h3" style="margin: 0 0 12px">Team</h1>
+<p style="margin: 0 0 28px; max-width: 760px; font-size: 17px; line-height: 1.5">Who can sign in to the <a href="team.html">pickup team page</a> with an emailed code. <strong>Drivers</strong> see the route and log pickups. <strong>Team</strong> also sees all sign-ups and marks Thursdays counted. Set someone to <em>No access</em> to lock them out straight away.</p>
+<div class="hg-tablewrap" tabindex="0" role="region" aria-labelledby="ad-team-title" style="margin: 0 0 40px"><table class="hg-table" style="min-width: 720px"><thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Access</th><th scope="col"><span class="hg-sr">Save</span></th></tr></thead><tbody id="ad-t-rows"><tr><td colspan="5">Loading…</td></tr></tbody></table></div>
+<div class="hg-card hg-card--white" style="max-width: 760px">
+<h2 class="hg-panel-title">Add a team member</h2>
+<form id="ad-team-form" novalidate style="display: flex; flex-direction: column; gap: 20px">
+<div class="hg-grid2">
+<div class="hg-field"><label for="t-name">Name</label><input class="hg-input" id="t-name" type="text" autocomplete="off" required aria-describedby="t-name-err"><span class="hg-error" id="t-name-err"></span></div>
+<div class="hg-field"><label for="t-email">Email</label><input class="hg-input" id="t-email" type="email" autocomplete="off" inputmode="email" required aria-describedby="t-email-err"><span class="hg-error" id="t-email-err"></span></div>
+<div class="hg-field"><label for="t-role">Role</label><select class="hg-input" id="t-role"><option value="driver">Driver</option><option value="team">Team</option></select></div>
+</div>
+<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Add to team</button></div>
+</form>
+</div>
+</div>
+</section>
+</div>
+
+</main>
+<footer class="hg-on-dark" style="background: #0a1428; color: #f4f3da; padding: 32px 0"><div class="hg-wrap"><p style="margin: 0; font-size: 14px; line-height: 1.6">Donor addresses and contact details are for the pickup team only and are deleted after the campaign. Homegrown is a non-profit collective, not a registered charity: no tax receipts.</p><p style="margin: 16px 0 0"><button type="button" class="hg-motion-toggle" data-motion-toggle aria-pressed="false">Pause animations</button></p></div></footer>
+<div id="hg-toast" class="hg-toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/site.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

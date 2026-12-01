@@ -9,10 +9,11 @@ It's a standalone static site: plain HTML, CSS and JS with no build step. A Goog
 | `index.html` | The landing page and booking form, built from the approved mockup. |
 | `my-pickup.html` | My pickup: donors look up their sign-up with code + email to skip a week, edit details, change email preferences or stop pickups. |
 | `team.html` | Pickup team page, behind a sign-in: each Thursday's route, mark Collected / Bags not out, all sign-ups, CSV export. Not linked from the public pages. |
+| `admin.html` | Admin page, behind a username + password: overview, edit site content (the Settings tab), all sign-ups (stop/resume), manage the pickup team. Not linked from the public pages. |
 | `css/hg.css` | The mockup's styles and animations (unchanged), plus additions for the form, the confirmation screen and My pickup. |
 | `js/config.js` | The Apps Script URL and the header/footer links. You only edit this once. |
 | `js/site.js` | Shared code: loads the Settings, fills placeholders, works out pickup dates, motion toggle, Share button. |
-| `js/book.js` / `js/my-pickup.js` / `js/team.js` | The booking form, My pickup and the pickup team page. |
+| `js/book.js` / `js/my-pickup.js` / `js/team.js` / `js/admin.js` | The booking form, My pickup, the pickup team page and the admin page. |
 | `apps-script/` | The backend that lives inside the Google Sheet. |
 | `CLAUDE.md` | The original build brief. |
 
@@ -28,7 +29,7 @@ Open `index.html` in a browser. While `appsScriptUrl` in `js/config.js` is blank
 4. **Fill in Settings.** At minimum, set `bags_out_time`, `cutoff_day`/`cutoff_time`, `contact_email` and `site_url`. Then use **Bottle drive → Send a test confirmation email to me** to check the email.
 5. **Deploy.** In Apps Script, go to **Deploy → New deployment → Web app**. Set *Execute as* to **Me** and *Who has access* to **Anyone**. Copy the web app URL.
 6. **Connect the site.** Paste that URL into `appsScriptUrl` in `js/config.js`, and set the header and footer links there.
-7. **Publish.** Upload the whole folder (`index.html`, `my-pickup.html`, `team.html`, `assets/`, `css/`, `js/`) to the web host, for example as `/bottle-drive/` on Homegrown's domain. All paths are relative, so any folder works. You don't need to upload `apps-script/`.
+7. **Publish.** Upload the whole folder (`index.html`, `my-pickup.html`, `team.html`, `admin.html`, `assets/`, `css/`, `js/`) to the web host, for example as `/bottle-drive/` on Homegrown's domain. All paths are relative, so any folder works. You don't need to upload `apps-script/`.
 
 When you change `Code.gs` later, use **Deploy → Manage deployments → Edit → New version**. That keeps the same URL.
 
@@ -81,6 +82,22 @@ The donor's status in **Signups** follows their latest pickup (`collected`, `bag
 You can also still work directly in the Sheet. Rows you add to **Pickups** by hand show up on the page and in My pickup, but they don't send emails.
 
 **Test the emails.** Use **Bottle drive → Send test thank-you and rebook emails to me**.
+
+## Admin page (`admin.html`)
+
+For the organisers: open `admin.html` (for example `https://…/bottle-drive/admin.html`) and sign in with the admin username and password. It isn't linked from the public pages and is marked `noindex`.
+
+**Set the login (once).** In the Sheet, choose **Bottle drive → Set admin login** and enter the username and password. The password is never stored in the website code, the repo or the Sheet: only a salted hash goes into the script's private *Script Properties*. Run the same menu item again to change it; that also signs out everyone who's signed in.
+
+**Upgrading an existing Sheet:** paste in the new `Code.gs`, reload the Sheet, run **Set admin login**, then **Deploy → Manage deployments → Edit → New version**. Until then the admin page says the script is out of date.
+
+**Security.** After 10 wrong passwords in 15 minutes, sign-in pauses for 15 minutes. A session lasts 2 hours from the last thing you did, and ends when the browser tab closes. It's one shared login, so share it only with people who should see every donor's details, and change it if someone leaves.
+
+**What it does:**
+- **Overview:** amount raised against the goal (with a quick *Update raised* box), sign-up totals by city and area, newsletter opt-ins, unsent confirmation emails, and a Thursday-by-Thursday table of stops due, collected, not out and bags.
+- **Site content:** every row of the Settings tab, grouped and labelled, with checks on dates, times, numbers and emails before anything saves. The site picks up changes within a minute.
+- **Sign-ups:** search, filter, see both consent timestamps, stop or resume a donor's pickups (no email is sent), export CSV.
+- **Team:** add drivers and team members for `team.html`, change roles, or turn someone's access off.
 
 ## Limits and clean-up
 

@@ -9,6 +9,8 @@
  *     change email preferences, stop pickups
  *   - run the pickup team page (team.html): emailed sign-in code, Thursday route,
  *     mark Collected / Bags not out (sends the thank-you or rebook email), sign-up list
+ *   - run the admin page (admin.html): username + password sign-in, overview,
+ *     edit the Settings tab, all sign-ups (stop/resume), manage the Team tab
  *
  * Setup steps are in README.md. Emails go out from the Google account that deploys this.
  */
@@ -101,6 +103,15 @@ function doPost(e) {
       case 'team_record': return json_(withTeam_(body, 'driver', function (m) { return teamRecord_(m, body); }));
       case 'team_counted': return json_(withTeam_(body, 'team', function (m) { return teamCounted_(m, body); }));
       case 'team_signups': return json_(withTeam_(body, 'team', function (m) { return teamSignups_(m); }));
+      case 'admin_login': return json_(adminLogin_(body));
+      case 'admin_logout': return json_(adminLogout_(body));
+      case 'admin_overview': return json_(withAdmin_(body, adminOverview_));
+      case 'admin_settings': return json_(withAdmin_(body, function () { return { ok: true, settings: adminSettingsRows_() }; }));
+      case 'admin_settings_save': return json_(withAdmin_(body, function () { return adminSettingsSave_(body.values || {}); }));
+      case 'admin_signups': return json_(withAdmin_(body, function () { return teamSignups_(null); }));
+      case 'admin_signup_stop': return json_(withAdmin_(body, function () { return adminSignupStop_(body); }));
+      case 'admin_team': return json_(withAdmin_(body, function () { return { ok: true, team: adminTeamRows_() }; }));
+      case 'admin_team_save': return json_(withAdmin_(body, function () { return adminTeamSave_(body); }));
       default: return json_({ ok: false, code: 'bad_request', error: 'Unknown action.' });
     }
   } catch (err) {
@@ -635,6 +646,224 @@ function teamSignups_(m) {
   return { ok: true, signups: rows };
 }
 
+/* =================================================================
+   Admin (admin.html)
+   One shared username + password, set from the Sheet menu
+   (Bottle drive > Set admin login). Only a salted hash is kept, in this
+   script's Script Properties: never in the Sheet or in the website code.
+   After 10 wrong tries in 15 minutes, sign-in pauses for 15 minutes.
+   A session lasts 2 hours from the last thing you did. Changing the
+   login signs every admin session out.
+   ================================================================= */
+
+var ADMIN_TTL = 7200;       // seconds, sliding
+var ADMIN_MAX_FAILS = 10;   // per 15 minutes
+var ADMIN_ROUNDS = 1000;    // hash rounds
+
+function pwHash_(pw, salt) {
+  var h = Utilities.computeHmacSha256Signature(String(pw), String(salt));
+  for (var i = 1; i < ADMIN_ROUNDS; i++) h = Utilities.computeHmacSha256Signature(h, Utilities.newBlob(String(salt)).getBytes());
+  return Utilities.base64Encode(h);
+}
+
+function adminCreds_() {
+  var p = PropertiesService.getScriptProperties().getProperties();
+  return p.ADMIN_USER && p.ADMIN_HASH && p.ADMIN_SALT ? { user: p.ADMIN_USER, hash: p.ADMIN_HASH, salt: p.ADMIN_SALT } : null;
+}
+
+function adminLogin_(b) {
+  var c = adminCreds_();
+  if (!c) return { ok: false, code: 'not_setup', error: 'The admin login isn’t set up yet. In the Sheet, choose Bottle drive → Set admin login.' };
+  var cache = CacheService.getScriptCache();
+  var fails = +(cache.get('admin_fails') || 0);
+  if (fails >= ADMIN_MAX_FAILS) return { ok: false, code: 'locked', error: 'Too many wrong tries. Wait 15 minutes, then try again.' };
+  var user = String(b.username || '').trim().slice(0, 100), pw = String(b.password || '').slice(0, 200);
+  var ok = user.toLowerCase() === c.user.toLowerCase() && pwHash_(pw, c.salt) === c.hash;
+  if (!ok) {
+    cache.put('admin_fails', String(fails + 1), 900);
+    return { ok: false, code: 'auth', error: 'That username and password don’t match.' };
+  }
+  cache.remove('admin_fails');
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  cache.put('at:' + token, c.hash.slice(0, 16), ADMIN_TTL);
+  return { ok: true, token: token, name: c.user };
+}
+
+function adminLogout_(b) {
+  if (b.token) CacheService.getScriptCache().remove('at:' + String(b.token).replace(/[^a-f0-9]/gi, ''));
+  return { ok: true };
+}
+
+function withAdmin_(b, fn) {
+  var token = String(b.token || '').replace(/[^a-f0-9]/gi, '');
+  var cache = CacheService.getScriptCache(), c = adminCreds_();
+  var stamp = token && cache.get('at:' + token);
+  // The stamp ties the session to the current password: changing it ends every session.
+  if (!c || !stamp || stamp !== c.hash.slice(0, 16)) { var e = new Error('Your admin session has ended. Sign in again.'); e.code = 'auth'; throw e; }
+  cache.put('at:' + token, stamp, ADMIN_TTL); // sliding expiry
+  return fn();
+}
+
+/* ---------- overview ---------- */
+
+function adminOverview_() {
+  var s = settings_(), now = nowAB_();
+  var signups = allSignups_(), recs = allPickups_(), dates = pickupThursdays_(s);
+  var count = function (list, fn) { return list.filter(fn).length; };
+  var active = signups.filter(function (d) { return !d.stopped_at; });
+  var tally = function (list, key) {
+    var out = {};
+    list.forEach(function (d) { var k = d[key] || '—'; out[k] = (out[k] || 0) + 1; });
+    return out;
+  };
+
+  var scheds = {};
+  signups.forEach(function (d) { scheds[d.code] = schedule_(d, s); });
+  var upcoming = dates.filter(function (t) { return t >= now.ymd; });
+  var shown = dates.filter(function (t) { return t < now.ymd; }).concat(upcoming.slice(0, 3));
+  var weeks = shown.map(function (t) {
+    var due = 0, skipped = 0;
+    signups.forEach(function (d) {
+      var e = scheds[d.code].filter(function (p) { return p.date === t; })[0];
+      if (e) { if (e.skipped) skipped++; else due++; }
+    });
+    var day = recs.filter(function (p) { return p.pickup_date === t; });
+    var got = day.filter(function (p) { return p.outcome === 'collected' || p.outcome === 'counted'; });
+    return {
+      date: t, due: due, skipped: skipped, collected: got.length,
+      counted: count(day, function (p) { return p.outcome === 'counted'; }),
+      not_out: count(day, function (p) { return p.outcome === 'bags_not_out'; }),
+      bags: got.reduce(function (n, p) { return n + (parseInt(p.bags_collected, 10) || 0); }, 0)
+    };
+  });
+  var collected = recs.filter(function (p) { return p.outcome === 'collected' || p.outcome === 'counted'; });
+
+  return {
+    ok: true, today: now.ymd, next_pickup: upcoming[0] || '', first_pickup_for_new: firstPickup_(s, now) || '',
+    goal: s.goal, raised: s.raised, households: s.households, businesses: s.businesses,
+    signups: {
+      total: signups.length, active: active.length, stopped: signups.length - active.length,
+      weekly: count(active, function (d) { return d.frequency === 'Every Thursday'; }),
+      once: count(active, function (d) { return d.frequency === 'Just once'; }),
+      newsletter: count(signups, function (d) { return d.consent_newsletter === 'yes'; }),
+      email_not_sent: count(signups, function (d) { return !d.confirmation_sent_at && d.email; }),
+      by_city: tally(active, 'city'), by_zone: tally(active, 'zone')
+    },
+    pickups: {
+      collected: collected.length,
+      bags: collected.reduce(function (n, p) { return n + (parseInt(p.bags_collected, 10) || 0); }, 0),
+      not_out: count(recs, function (p) { return p.outcome === 'bags_not_out'; })
+    },
+    weeks: weeks,
+    team: count(adminTeamRows_(), function (m) { return m.active !== 'no'; })
+  };
+}
+
+/* ---------- settings (site content) ---------- */
+
+function adminSettingsRows_() {
+  var sh = sheet_(TAB.settings, ['key', 'value', 'what it is']);
+  var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues() : [];
+  var seen = {}, out = [];
+  rows.forEach(function (r) {
+    var k = String(r[0]).trim();
+    if (!k || seen[k]) return;
+    seen[k] = true;
+    out.push({ key: k, value: cellText_(r[1]), note: cellText_(r[2]) });
+  });
+  SETTINGS_SEED.forEach(function (r) { if (!seen[r[0]]) out.push({ key: r[0], value: '', note: r[2] }); });
+  return out;
+}
+
+function checkSetting_(k, v) {
+  if (v === '' || v === '-') return '';
+  if (/^(goal|raised|households|businesses)$/.test(k) && !/^\$?\s*[\d,]+(\.\d+)?$/.test(v)) return 'Use a number, like 1250.';
+  if (/^bucket_\d_pct$/.test(k) && !/^\d{1,3}(\.\d+)?\s*%?$/.test(v)) return 'Use a percentage, like 25.';
+  if ((k === 'campaign_start' || k === 'end_date') && !(isYmd_(v) && weekday_(v) === 4)) return 'Use a Thursday as YYYY-MM-DD, like 2026-12-10.';
+  if (k === 'skip_dates' && v.split(/[\s,;]+/).filter(String).some(function (x) { return !isYmd_(x); })) return 'List dates as YYYY-MM-DD, separated by commas.';
+  if (k === 'cutoff_day' && parseDay_(v) === -1) return 'Use a weekday, like Tuesday.';
+  if (k === 'cutoff_time' && !parseTime_(v)) return 'Use a time like 6 pm or 18:00.';
+  if (k === 'contact_email' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Use an email address.';
+  if ((k === 'site_url') && !/^https?:\/\/\S+$/.test(v)) return 'Use a full web address starting with https://';
+  return '';
+}
+
+function adminSettingsSave_(values) {
+  var rows = adminSettingsRows_(), known = {};
+  rows.forEach(function (r) { known[r.key] = r; });
+  var changes = {}, errors = {};
+  Object.keys(values).forEach(function (k) {
+    if (!known[k]) return;
+    var v = String(values[k] == null ? '' : values[k]).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').trim().slice(0, 4000);
+    if (k !== 'partners' && k.indexOf('research_') !== 0) v = v.replace(/\s*\n\s*/g, ' ');
+    var err = checkSetting_(k, v);
+    if (err) errors[k] = err; else if (v !== known[k].value) changes[k] = v;
+  });
+  if (Object.keys(errors).length) return { ok: false, code: 'validation', error: 'Some values need fixing.', fields: errors };
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = sheet_(TAB.settings, ['key', 'value', 'what it is']);
+    var keys = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim(); }) : [];
+    Object.keys(changes).forEach(function (k) {
+      var i = keys.indexOf(k);
+      if (i === -1) { sh.appendRow([k, safe_(changes[k]), known[k].note]); keys.push(k); }
+      else sh.getRange(i + 2, 2).setValue(safe_(changes[k]));
+    });
+  } finally {
+    lock.releaseLock();
+  }
+  CacheService.getScriptCache().remove('settings');
+  return { ok: true, saved: Object.keys(changes), settings: adminSettingsRows_() };
+}
+
+/* ---------- sign-ups ---------- */
+
+function adminSignupStop_(b) {
+  var code = normCode_(b.code);
+  var d = allSignups_().filter(function (x) { return x.code === code; })[0];
+  if (!d) invalid_('No sign-up with that code.');
+  setCells_(d, { stopped_at: b.stop ? isoNow_() : '' });
+  return teamSignups_(null);
+}
+
+/* ---------- team ---------- */
+
+function adminTeamRows_() {
+  var sh = sheet_(TAB.team, TEAM_COLS);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, TEAM_COLS.length).getValues().map(function (r) {
+    return {
+      email: cellText_(r[0]).toLowerCase(), name: cellText_(r[1]),
+      role: cellText_(r[2]).toLowerCase() === 'team' ? 'team' : 'driver',
+      active: cellText_(r[3]).toLowerCase() === 'no' ? 'no' : 'yes', added_at: cellText_(r[4])
+    };
+  }).filter(function (m) { return m.email; });
+}
+
+function adminTeamSave_(b) {
+  var email = clean_(b.email, 200).toLowerCase(), name = clean_(b.name, 120);
+  var role = b.role === 'team' ? 'team' : 'driver', active = b.active === 'no' ? 'no' : 'yes';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) invalid_('Enter a valid email address.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = sheet_(TAB.team, TEAM_COLS);
+    var emails = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]).trim().toLowerCase(); }) : [];
+    var i = emails.indexOf(email);
+    if (i === -1) {
+      if (!name) invalid_('Enter their name.');
+      sh.appendRow([safe_(email), safe_(name), role, active, isoNow_()]);
+    } else {
+      sh.getRange(i + 2, 2, 1, 3).setValues([[safe_(name || cellText_(sh.getRange(i + 2, 2).getValue())), role, active]]);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, team: adminTeamRows_() };
+}
+
 /* ---------- thank-you and rebook emails ---------- */
 
 function emailShell_(heading, inner) {
@@ -844,6 +1073,7 @@ function onOpen() {
     .addItem('Set up tabs', 'setup')
     .addItem('Send a test confirmation email to me', 'sendTestEmail')
     .addItem('Send test thank-you and rebook emails to me', 'sendTestResultEmails')
+    .addItem('Set admin login', 'setAdminLogin')
     .addSeparator()
     .addItem('Delete personal data (after the campaign)', 'purgePersonalData')
     .addToUi();
@@ -897,4 +1127,22 @@ function purgePersonalData() {
   if (n < 1) return;
   ['name', 'email', 'address', 'note'].forEach(function (c) { sh.getRange(2, col_(c), n, 1).clearContent(); });
   ui.alert('Done. Personal data removed from ' + n + ' sign-ups.');
+}
+
+// Sets the username and password for admin.html. Only a salted hash is stored
+// (Script Properties), so nobody can read the password back, here or on the website.
+function setAdminLogin() {
+  var ui = SpreadsheetApp.getUi();
+  var u = ui.prompt('Admin login (1 of 2)', 'Username for the admin page:', ui.ButtonSet.OK_CANCEL);
+  if (u.getSelectedButton() !== ui.Button.OK) return;
+  var user = u.getResponseText().trim();
+  if (user.length < 3) { ui.alert('Use a username of at least 3 characters.'); return; }
+  var p = ui.prompt('Admin login (2 of 2)', 'Password, at least 8 characters. It\'s stored only as a salted hash and can\'t be read back.', ui.ButtonSet.OK_CANCEL);
+  if (p.getSelectedButton() !== ui.Button.OK) return;
+  var pw = p.getResponseText();
+  if (pw.length < 8) { ui.alert('Use a password of at least 8 characters.'); return; }
+  var salt = Utilities.getUuid();
+  PropertiesService.getScriptProperties().setProperties({ ADMIN_USER: user, ADMIN_SALT: salt, ADMIN_HASH: pwHash_(pw, salt) });
+  CacheService.getScriptCache().remove('admin_fails');
+  ui.alert('Admin login saved for "' + user + '". Anyone already signed in to the admin page has been signed out.');
 }

@@ -140,6 +140,7 @@
       if (!data || data.ok !== true) {
         var err = new Error((data && data.error) || 'Something went wrong.');
         err.code = data && data.code;
+        err.data = data;
         throw err;
       }
       return data;

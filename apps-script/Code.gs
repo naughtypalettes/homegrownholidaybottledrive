@@ -63,7 +63,7 @@ var SETTINGS_SEED = [
   ['accepted_list', 'That means aluminum cans, plastic and glass bottles, juice boxes and cartons, drink pouches, and milk and milk-alternative containers. We can’t take non-beverage containers, broken glass or anything still full.', 'Extra text in the FAQ "What can I donate?" answer.'],
   ['prep_rules', 'Just empty them out, no liquid left. Lids on are fine, and no sorting needed.', 'Prep text in the "What we take" box.'],
   ['not_accepted', 'No non-beverage containers, broken glass or anything still full.', 'What we can\'t take, in the "What we take" box.'],
-  ['contact_email', '', '[BOTTLE DRIVE EMAIL] Public contact address. Also the reply-to on donor emails.'],
+  ['contact_email', 'community@wearehomegrown.ca', 'Public contact address (confirmed). Also the reply-to on donor emails.'],
   ['site_url', '', 'Web address of the bottle drive page (e.g. https://example.org/bottle-drive). Used for the My pickup link in emails.'],
   ['research_1', 'In a 2024 national survey of 7,255 artists and arts groups, 89% reported mental health and well-being challenges, and almost half called them significant or extensive. Seven in ten described their finances as unstable, as costs rise faster than income. For Deaf and disabled, gender-diverse, 2SLGBTQI+ and young artists, serious challenges reach 64% to 71%.', 'Why it matters, paragraph 1. Source: Canada Council for the Arts, Arts Community Pulse Survey (Dec 2024).'],
   ['stat_1', '89%', 'Card 1 number'], ['stat_1_label', 'of artists report mental health challenges · Canada Council Pulse Survey, 2024', 'Card 1: what it measures · source'],

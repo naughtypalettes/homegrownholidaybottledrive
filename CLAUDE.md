@@ -114,6 +114,7 @@ Required: keep the `prefers-reduced-motion: reduce` rule, which stops all motion
 - Bags out by **10 am**, at the **front door or in front of the garage**.
 - Zones (Calgary): **Downtown/Beltline, SW, SE, NW, NE**.
 - Accepted: anything with an Alberta deposit (aluminum cans, plastic and glass bottles, juice boxes and cartons, drink pouches, milk and milk-alternative containers). Not accepted: non-beverage containers, broken glass, anything still full. Prep: empty, lids on fine, no sorting.
+- Bottle drive email: **community@wearehomegrown.ca** (also the reply-to on donor emails).
 - Last weekly pickup: **Thu Jan 28, 2027**. Donors can opt in to **monthly pickups** after that; the monthly dates are still to be set (`monthly_dates`).
 
 Still open:
@@ -124,7 +125,7 @@ Everything in `[BRACKETS]` is unconfirmed. Leave it visible, or make it easy to 
 - `[END DATE]`, `[TIME]` (bags-out time), `[CUTOFF]` (weekly sign-up cutoff).
 - `[STAT]` ×3 and the research copy: from Katie's research.
 - `[CONFIRM …]` items: accepted containers, any rules for preparing them, final zones.
-- `[BOTTLE DRIVE EMAIL]`, partner `[LOGO]`s. Tagline choice: "Cans for Creatives" or "Cans for Creation" (not used on the page yet).
+- Partner `[LOGO]`s. Tagline choice: "Cans for Creatives" or "Cans for Creation" (not used on the page yet).
 - **Open question:** Dec 24 and Dec 31 are Thursdays (Christmas Eve and New Year's Eve). Run, move, or skip?
 
 ## 8. Rules that don't change

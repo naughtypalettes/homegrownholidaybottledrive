@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickup team · Holiday Bottle Drive · Homegrown</title>
+<meta name="description" content="Pickup team page for the Homegrown Holiday Bottle Drive.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&amp;family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0a1428">
+<link rel="stylesheet" href="css/hg.css">
+</head>
+<body>
+<!-- Pickup team and driver views, behind an emailed sign-in code (js/team.js). Not linked from the public pages. -->
+<a class="hg-skip" href="#main">Skip to content</a>
+<div class="hg-root hg-moving">
+<header style="background: #0a1428; border-bottom: 3px solid #101e37">
+<div style="max-width: 1200px; margin: 0 auto; padding: 14px 24px; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="./" aria-label="Bottle drive page" style="display: block; flex: none"><img src="assets/homegrown-logo.png" alt="Homegrown Arts &amp; Media Collective" style="display: block; height: 44px; width: auto"></a>
+<p style="margin: 0; flex: 1 1 200px; font-family: 'Silkscreen', monospace; font-size: 18px; color: #edbe69">Pickup team</p>
+<div id="tm-who" hidden style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; color: #f4f3da"><span id="tm-name" style="font-weight: 700"></span><button type="button" class="hg-linkbtn" data-signout style="color: #f4f3da">Sign out</button></div>
+</div>
+</header>
+<main id="main">
+
+<!-- Sign in -->
+<section id="tm-login" style="background: #101e37; color: #f4f3da; padding: 64px 0 96px">
+<div class="hg-wrap">
+<h1 style="margin: 0 0 12px; font-family: 'Silkscreen', monospace; font-weight: 700; font-size: clamp(30px, 4.4vw, 46px); line-height: 1.1">Team sign-in</h1>
+<p style="margin: 0 0 36px; max-width: 620px; font-size: 19px; line-height: 1.5">For drivers and the bottle drive team. We’ll email you a 6-digit code. Donor addresses here are private: don’t share or screenshot them.</p>
+<div class="hg-card" style="max-width: 560px">
+<form id="tm-email-form" novalidate style="display: flex; flex-direction: column; gap: 20px">
+<div class="hg-field"><label for="tm-email">Your email</label><input class="hg-input" id="tm-email" type="email" autocomplete="email" inputmode="email" required aria-describedby="tm-email-err"><span class="hg-error" id="tm-email-err"></span></div>
+<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Email me a code</button></div>
+</form>
+<form id="tm-code-form" novalidate hidden style="display: flex; flex-direction: column; gap: 20px">
+<p id="tm-sent" style="margin: 0; font-size: 17px; line-height: 1.5"></p>
+<div class="hg-field"><label for="tm-code">6-digit code</label><input class="hg-input" id="tm-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required aria-describedby="tm-code-err" style="font-family: 'Silkscreen', monospace; font-size: 24px; letter-spacing: 6px; max-width: 240px"><span class="hg-error" id="tm-code-err"></span></div>
+<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Sign in</button><button type="button" class="hg-linkbtn" data-restart>Use a different email</button></div>
+</form>
+<div id="tm-login-alert" class="hg-alert" role="alert" tabindex="-1" hidden style="margin-top: 20px"></div>
+</div>
+</div>
+</section>
+
+<!-- Signed in -->
+<div id="tm-app" hidden>
+<section style="background: #101e37; color: #f4f3da; padding: 36px 0 32px">
+<div class="hg-wrap">
+<div id="tm-preview" class="hg-alert" hidden style="margin-bottom: 24px; max-width: 760px"><strong>Preview only</strong>This page isn’t connected to the Google Sheet, so it shows sample stops. Nothing is saved or emailed.</div>
+<div class="hg-tabs" role="tablist" aria-label="Team views">
+<button type="button" role="tab" id="tab-route" aria-controls="tm-route" aria-selected="true">Route</button>
+<button type="button" role="tab" id="tab-signups" aria-controls="tm-signups" aria-selected="false" tabindex="-1" hidden>All sign-ups</button>
+</div>
+</div>
+</section>
+
+<!-- Route: one Thursday -->
+<section id="tm-route" role="tabpanel" aria-labelledby="tab-route" style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<h1 id="tm-route-title" tabindex="-1" class="hg-h3" style="margin: 0 0 20px">Route</h1>
+<div class="hg-filters">
+<div class="hg-field"><label for="f-date">Thursday</label><select class="hg-input" id="f-date"></select></div>
+<div class="hg-field"><label for="f-city">City</label><select class="hg-input" id="f-city"><option value="">All cities</option><option>Calgary</option><option>Red Deer</option></select></div>
+<div class="hg-field"><label for="f-zone">Area</label><select class="hg-input" id="f-zone"><option value="">All areas</option></select></div>
+<div class="hg-field"><label for="f-state">Show</label><select class="hg-input" id="f-state"><option value="todo">Still to do</option><option value="">All stops</option><option value="done">Done</option><option value="skipped">Skipped this week</option></select></div>
+</div>
+<div id="tm-stats" class="hg-stats" aria-live="polite"></div>
+<div class="hg-actions" style="margin: 0 0 28px">
+<button type="button" class="hg-button hg-button--ghost hg-button--small" data-export-route>Export route (CSV)</button>
+<button type="button" class="hg-button hg-button--ghost hg-button--small" data-refresh>Refresh</button>
+<button type="button" class="hg-button hg-button--ghost hg-button--small" data-counted hidden>Mark this Thursday counted</button>
+</div>
+<div id="tm-counted-ask" hidden></div>
+<ol id="tm-stops" class="hg-stops" aria-labelledby="tm-route-title"></ol>
+<p id="tm-empty" hidden style="margin: 0; font-size: 18px"></p>
+</div>
+</section>
+
+<!-- All sign-ups (team role) -->
+<section id="tm-signups" role="tabpanel" aria-labelledby="tab-signups" hidden style="padding: 40px 0 96px">
+<div class="hg-wrap">
+<h1 id="tm-signups-title" tabindex="-1" class="hg-h3" style="margin: 0 0 20px">All sign-ups</h1>
+<div class="hg-filters">
+<div class="hg-field"><label for="s-q">Search</label><input class="hg-input" id="s-q" type="search" placeholder="Name, code, address or email"></div>
+<div class="hg-field"><label for="s-city">City</label><select class="hg-input" id="s-city"><option value="">All cities</option><option>Calgary</option><option>Red Deer</option></select></div>
+<div class="hg-field"><label for="s-zone">Area</label><select class="hg-input" id="s-zone"><option value="">All areas</option></select></div>
+<div class="hg-field"><label for="s-status">Status</label><select class="hg-input" id="s-status"><option value="">Any status</option><option value="active">On pickups</option><option value="stopped">Stopped</option><option>registered</option><option>confirmed</option><option>collected</option><option>counted</option><option>bags_not_out</option></select></div>
+</div>
+<div id="tm-s-stats" class="hg-stats" aria-live="polite"></div>
+<div class="hg-actions" style="margin: 0 0 24px"><button type="button" class="hg-button hg-button--ghost hg-button--small" data-export-signups>Export sign-ups (CSV)</button></div>
+<div class="hg-tablewrap" tabindex="0" role="region" aria-labelledby="tm-signups-title"><table class="hg-table"><thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Address</th><th scope="col">City · area</th><th scope="col">Bags</th><th scope="col">How often</th><th scope="col">Status</th><th scope="col">Collected</th></tr></thead><tbody id="tm-s-rows"></tbody></table></div>
+</div>
+</section>
+</div>
+
+</main>
+<footer class="hg-on-dark" style="background: #0a1428; color: #f4f3da; padding: 32px 0"><div class="hg-wrap"><p style="margin: 0; font-size: 14px; line-height: 1.6">Donor addresses and contact details are for the pickup team only and are deleted after the campaign. Problems with this page? Email <span data-cfg="contact_email" data-fmt="email">[BOTTLE DRIVE EMAIL]</span>.</p><p style="margin: 16px 0 0"><button type="button" class="hg-motion-toggle" data-motion-toggle aria-pressed="false">Pause animations</button></p></div></footer>
+<div id="hg-toast" class="hg-toast" role="status" aria-live="polite" hidden></div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/site.js"></script>
+<script src="js/team.js"></script>
+</body>
+</html>

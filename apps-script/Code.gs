@@ -7,6 +7,8 @@
  *   - register a pickup: save a row, create the HG-XXXX code, send the confirmation email
  *   - run My pickup: look up by code + email, skip/unskip a Thursday, edit details,
  *     change email preferences, stop pickups
+ *   - run the pickup team page (team.html): emailed sign-in code, Thursday route,
+ *     mark Collected / Bags not out (sends the thank-you or rebook email), sign-up list
  *
  * Setup steps are in README.md. Emails go out from the Google account that deploys this.
  */
@@ -14,7 +16,7 @@
 var TZ = 'America/Edmonton';
 var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 
-var TAB = { signups: 'Signups', pickups: 'Pickups', newsletter: 'Newsletter', settings: 'Settings' };
+var TAB = { signups: 'Signups', pickups: 'Pickups', newsletter: 'Newsletter', settings: 'Settings', team: 'Team' };
 
 // Signups tab columns. Add new columns at the END only.
 var SIGNUP_COLS = [
@@ -24,7 +26,9 @@ var SIGNUP_COLS = [
   'confirmation_sent_at', 'stopped_at', 'updated_at'
 ];
 // Pickups tab: one row per address per Thursday, filled in by the pickup team.
-var PICKUP_COLS = ['pickup_date', 'code', 'outcome', 'bags_collected', 'driver', 'recorded_at', 'notes'];
+var PICKUP_COLS = ['pickup_date', 'code', 'outcome', 'bags_collected', 'driver', 'recorded_at', 'notes', 'email_sent_at'];
+// Team tab: who can sign in to team.html. role = "team" (everything) or "driver" (route only).
+var TEAM_COLS = ['email', 'name', 'role', 'active', 'added_at'];
 var NEWSLETTER_COLS = ['email', 'name', 'consented_at', 'source', 'withdrawn_at'];
 
 var STATUSES = ['registered', 'confirmed', 'collected', 'counted', 'skipped', 'bags_not_out'];
@@ -90,11 +94,19 @@ function doPost(e) {
       case 'update': return json_(withDonor_(body, function (d) { return update_(d, body.changes || {}); }));
       case 'newsletter': return json_(withDonor_(body, function (d) { return newsletter_(d, !!body.subscribe); }));
       case 'stop': return json_(withDonor_(body, function (d) { return stop_(d); }));
+      case 'team_login_start': return json_(teamLoginStart_(body));
+      case 'team_login_verify': return json_(teamLoginVerify_(body));
+      case 'team_logout': return json_(teamLogout_(body));
+      case 'team_route': return json_(withTeam_(body, 'driver', function (m) { return teamRoute_(m, body); }));
+      case 'team_record': return json_(withTeam_(body, 'driver', function (m) { return teamRecord_(m, body); }));
+      case 'team_counted': return json_(withTeam_(body, 'team', function (m) { return teamCounted_(m, body); }));
+      case 'team_signups': return json_(withTeam_(body, 'team', function (m) { return teamSignups_(m); }));
       default: return json_({ ok: false, code: 'bad_request', error: 'Unknown action.' });
     }
   } catch (err) {
-    console.error(err && err.stack || err);
-    return json_({ ok: false, code: err.code || 'server', error: err.code === 'validation' ? err.message : 'Something went wrong on our side.' });
+    var shown = err.code === 'validation' || err.code === 'auth' || err.code === 'forbidden';
+    if (!shown) console.error(err && err.stack || err);
+    return json_({ ok: false, code: err.code || 'server', error: shown ? err.message : 'Something went wrong on our side.' });
   }
 }
 
@@ -343,6 +355,337 @@ function stop_(d) {
 }
 
 /* =================================================================
+   Pickup team (team.html)
+   Sign-in: a team member enters their email; if it's an active row in the
+   Team tab, we email a 6-digit code. The code buys a session token that lasts
+   6 hours from the last use. Drivers see the route; "team" also sees all
+   sign-ups and can mark a Thursday as counted.
+   ================================================================= */
+
+var TEAM_TTL = 21600; // seconds (CacheService maximum)
+
+function teamMember_(email) {
+  email = String(email || '').trim().toLowerCase();
+  if (!email) return null;
+  var sh = sheet_(TAB.team, TEAM_COLS);
+  if (sh.getLastRow() < 2) return null;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, TEAM_COLS.length).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]).trim().toLowerCase() !== email) continue;
+    if (String(rows[i][3]).trim().toLowerCase() === 'no') return null;
+    var role = String(rows[i][2]).trim().toLowerCase() === 'team' ? 'team' : 'driver';
+    return { email: email, name: cellText_(rows[i][1]) || email.split('@')[0], role: role };
+  }
+  return null;
+}
+
+function hash_(s) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s)));
+}
+
+function teamLoginStart_(b) {
+  var email = clean_(b.email, 200).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) invalid_('Enter your email address.');
+  var cache = CacheService.getScriptCache();
+  // Same answer whether or not the email is on the team, so the list can't be probed.
+  if (cache.get('tlr:' + email)) return { ok: true };
+  cache.put('tlr:' + email, '1', 60); // at most one code a minute per address
+  var m = teamMember_(email);
+  if (!m) return { ok: true };
+  var code = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('tl:' + email, JSON.stringify({ h: hash_(email + ':' + code), tries: 0 }), 600);
+  var s = settings_();
+  var text = 'Hi ' + m.name + ',\n\nYour sign-in code for the bottle drive pickup team page is:\n\n' + code +
+    '\n\nIt works for 10 minutes. If you didn\'t ask for it, you can ignore this email.\n\nHomegrown Arts & Media Collective';
+  var html = emailShell_('Pickup team sign-in',
+    '<p style="margin:0 0 16px">Hi ' + escHtml_(m.name) + ',</p>' +
+    '<p style="margin:0 0 16px">Your sign-in code for the bottle drive pickup team page:</p>' +
+    '<p style="margin:0 0 20px;font-size:34px;font-weight:bold;letter-spacing:6px;color:#101e37">' + code + '</p>' +
+    '<p style="margin:0;font-size:14px;color:#33405a">It works for 10 minutes. If you didn’t ask for it, you can ignore this email.</p>');
+  var opts = { name: 'Homegrown Bottle Drive', htmlBody: html };
+  if (s.contact_email && /@/.test(s.contact_email)) opts.replyTo = s.contact_email;
+  MailApp.sendEmail(email, 'Bottle drive team sign-in code', text, opts);
+  return { ok: true };
+}
+
+function teamLoginVerify_(b) {
+  var email = clean_(b.email, 200).toLowerCase();
+  var code = String(b.code || '').replace(/\D/g, '');
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('tl:' + email);
+  var wrong = { ok: false, code: 'auth', error: 'That code didn’t work. Check it, or ask for a new one.' };
+  if (!hit || code.length !== 6) return wrong;
+  var st = JSON.parse(hit);
+  if (st.h !== hash_(email + ':' + code)) {
+    st.tries++;
+    if (st.tries >= 5) cache.remove('tl:' + email); // too many guesses: ask for a new code
+    else cache.put('tl:' + email, JSON.stringify(st), 600);
+    return wrong;
+  }
+  cache.remove('tl:' + email);
+  var m = teamMember_(email);
+  if (!m) return wrong;
+  var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  cache.put('tt:' + token, email, TEAM_TTL);
+  return { ok: true, token: token, name: m.name, role: m.role, email: m.email };
+}
+
+function teamLogout_(b) {
+  if (b.token) CacheService.getScriptCache().remove('tt:' + String(b.token).replace(/[^a-f0-9]/gi, ''));
+  return { ok: true };
+}
+
+function withTeam_(b, need, fn) {
+  var token = String(b.token || '').replace(/[^a-f0-9]/gi, '');
+  var cache = CacheService.getScriptCache();
+  var email = token && cache.get('tt:' + token);
+  var m = email && teamMember_(email); // re-checked every call: set active = no to lock someone out
+  if (!m) { var e = new Error('Your session has ended. Sign in again.'); e.code = 'auth'; throw e; }
+  if (need === 'team' && m.role !== 'team') { var f = new Error('Only the core team can do that.'); f.code = 'forbidden'; throw f; }
+  cache.put('tt:' + token, email, TEAM_TTL); // sliding expiry
+  return fn(m);
+}
+
+function allSignups_() {
+  var sh = sheet_(TAB.signups, SIGNUP_COLS);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, SIGNUP_COLS.length).getValues().map(function (r, i) {
+    var d = { _row: i + 2 };
+    SIGNUP_COLS.forEach(function (c, j) { d[c] = cellText_(r[j]); });
+    d.code = d.code.toUpperCase();
+    return d;
+  }).filter(function (d) { return d.code; });
+}
+
+function allPickups_() {
+  var sh = sheet_(TAB.pickups, PICKUP_COLS);
+  if (sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, PICKUP_COLS.length).getValues().map(function (r, i) {
+    var p = { _row: i + 2 };
+    PICKUP_COLS.forEach(function (c, j) { p[c] = cellText_(r[j]); });
+    p.code = p.code.toUpperCase();
+    return p;
+  });
+}
+
+function stopFor_(d, entry, rec) {
+  return {
+    code: d.code, name: d.name, address: d.address, city: d.city, zone: d.zone, bags: d.bags,
+    bag_spot: d.bag_spot, note: d.note, frequency: d.frequency, stopped: !!d.stopped_at,
+    skipped: !!(entry && entry.skipped),
+    outcome: rec ? rec.outcome : '', bags_collected: rec ? rec.bags_collected : '',
+    driver: rec ? rec.driver : '', recorded_at: rec ? rec.recorded_at : '', emailed: !!(rec && rec.email_sent_at)
+  };
+}
+
+// Everyone due on one Thursday, plus anyone already logged for it.
+function routeFor_(date, s) {
+  var recs = {};
+  allPickups_().forEach(function (p) { if (p.pickup_date === date) recs[p.code] = p; });
+  var stops = [];
+  allSignups_().forEach(function (d) {
+    var entry = schedule_(d, s).filter(function (p) { return p.date === date; })[0];
+    if (entry || recs[d.code]) stops.push(stopFor_(d, entry, recs[d.code]));
+  });
+  stops.sort(function (a, b) {
+    return (a.city + '|' + a.zone + '|' + a.address).toLowerCase() < (b.city + '|' + b.zone + '|' + b.address).toLowerCase() ? -1 : 1;
+  });
+  return stops;
+}
+
+function teamRoute_(m, b) {
+  var s = settings_(), now = nowAB_();
+  var dates = pickupThursdays_(s);
+  var date = isYmd_(b.date) && dates.indexOf(b.date) !== -1 ? b.date : defaultRouteDate_(dates, now.ymd);
+  return {
+    ok: true, me: { name: m.name, role: m.role }, today: now.ymd, dates: dates, date: date,
+    stops: date ? routeFor_(date, s) : []
+  };
+}
+
+// Today if it's a pickup Thursday, else the most recent one in the last 3 days (late logging), else the next one.
+function defaultRouteDate_(dates, today) {
+  var past = dates.filter(function (d) { return d <= today; });
+  var last = past[past.length - 1];
+  if (last && addDays_(last, 3) >= today) return last;
+  return dates.filter(function (d) { return d > today; })[0] || last || '';
+}
+
+function statusFromHistory_(d, recs) {
+  var mine = recs.filter(function (p) { return p.code === d.code && p.outcome; })
+    .sort(function (a, b) { return a.pickup_date < b.pickup_date ? -1 : 1; });
+  if (mine.length) return mine[mine.length - 1].outcome;
+  return d.confirmation_sent_at ? 'confirmed' : 'registered';
+}
+
+function teamRecord_(m, b) {
+  var s = settings_(), now = nowAB_();
+  var date = String(b.date || ''), code = normCode_(b.code), outcome = String(b.outcome || '');
+  if (pickupThursdays_(s).indexOf(date) === -1) invalid_('That isn’t a pickup Thursday.');
+  if (date > now.ymd) invalid_('You can log a pickup on the day or after, not before.');
+  if (['collected', 'bags_not_out', 'clear'].indexOf(outcome) === -1) invalid_('Choose Collected or Bags not out.');
+  var bags = '';
+  if (outcome === 'collected') {
+    bags = parseInt(b.bags_collected, 10);
+    if (!(bags >= 1 && bags <= 200)) invalid_('Enter how many bags you collected.');
+  }
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var d, prev, rec, sendEmail = false, stamp = isoNow_();
+  try {
+    d = allSignups_().filter(function (x) { return x.code === code; })[0];
+    if (!d) invalid_('No sign-up with that code.');
+    var recs = allPickups_();
+    prev = recs.filter(function (p) { return p.code === code && p.pickup_date === date; })[0];
+    var due = schedule_(d, s).some(function (p) { return p.date === date && !p.skipped; });
+    if (!prev && !due) invalid_('That address isn’t on the route for this Thursday.');
+
+    var pk = sheet_(TAB.pickups, PICKUP_COLS);
+    if (outcome === 'clear') {
+      if (prev) {
+        pk.deleteRow(prev._row);
+        recs = recs.filter(function (p) { return p !== prev; });
+      }
+    } else {
+      rec = {
+        pickup_date: date, code: code, outcome: outcome, bags_collected: bags === '' ? '' : String(bags),
+        driver: m.name, recorded_at: stamp, notes: prev ? prev.notes : '', email_sent_at: prev ? prev.email_sent_at : ''
+      };
+      var values = [PICKUP_COLS.map(function (c) { return safe_(rec[c]); })];
+      if (prev) pk.getRange(prev._row, 1, 1, PICKUP_COLS.length).setValues(values);
+      else { pk.appendRow(values[0]); rec._row = pk.getLastRow(); }
+      if (prev) rec._row = prev._row;
+      recs = recs.filter(function (p) { return p !== prev; }).concat([rec]);
+      // One email per address per Thursday: a correction doesn't send a second one.
+      sendEmail = !rec.email_sent_at && !!d.email && !d.stopped_at;
+    }
+
+    // "Just once" donors whose bags weren't out get rebooked for the next Thursday.
+    var changes = {};
+    if (d.frequency === 'Just once') {
+      var next = pickupThursdays_(s).filter(function (t) { return t > date; })[0];
+      if (outcome === 'bags_not_out' && d.first_pickup === date && next) changes.first_pickup = next;
+      if (outcome !== 'bags_not_out' && prev && prev.outcome === 'bags_not_out' && d.first_pickup > date) changes.first_pickup = date;
+    }
+    changes.status = statusFromHistory_(d, recs);
+    setCells_(d, changes);
+    Object.keys(changes).forEach(function (k) { d[k] = changes[k]; });
+  } finally {
+    lock.releaseLock();
+  }
+
+  var emailed = false;
+  if (sendEmail) {
+    try {
+      sendPickupResult_(d, date, outcome, bags, s);
+      emailed = true;
+      sheet_(TAB.pickups, PICKUP_COLS).getRange(rec._row, PICKUP_COLS.indexOf('email_sent_at') + 1).setValue(isoNow_());
+    } catch (err) {
+      console.error('Pickup email failed for ' + code + ': ' + err);
+    }
+  }
+
+  var recNow = outcome === 'clear' ? null : { outcome: outcome, bags_collected: rec.bags_collected, driver: m.name, recorded_at: stamp, email_sent_at: (rec.email_sent_at || emailed) ? 'y' : '' };
+  var entry = schedule_(d, s).filter(function (p) { return p.date === date; })[0];
+  return { ok: true, stop: stopFor_(d, entry, recNow), emailed: emailed, email_attempted: sendEmail };
+}
+
+// After the depot run: every "collected" row for that Thursday becomes "counted".
+function teamCounted_(m, b) {
+  var s = settings_(), date = String(b.date || '');
+  if (pickupThursdays_(s).indexOf(date) === -1) invalid_('That isn’t a pickup Thursday.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  var n = 0;
+  try {
+    var pk = sheet_(TAB.pickups, PICKUP_COLS), recs = allPickups_();
+    var oc = PICKUP_COLS.indexOf('outcome') + 1;
+    recs.forEach(function (p) {
+      if (p.pickup_date === date && p.outcome === 'collected') { pk.getRange(p._row, oc).setValue('counted'); p.outcome = 'counted'; n++; }
+    });
+    if (n) {
+      allSignups_().forEach(function (d) {
+        var st = statusFromHistory_(d, recs);
+        if (st !== d.status && st === 'counted') setCells_(d, { status: st });
+      });
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return { ok: true, counted: n, stops: routeFor_(date, s) };
+}
+
+function teamSignups_(m) {
+  var bagsBy = {}, countBy = {};
+  allPickups_().forEach(function (p) {
+    if (p.outcome !== 'collected' && p.outcome !== 'counted') return;
+    countBy[p.code] = (countBy[p.code] || 0) + 1;
+    bagsBy[p.code] = (bagsBy[p.code] || 0) + (parseInt(p.bags_collected, 10) || 0);
+  });
+  var rows = allSignups_().map(function (d) {
+    return {
+      code: d.code, status: d.status, created_at: d.created_at, name: d.name, email: d.email, address: d.address,
+      city: d.city, zone: d.zone, bags: d.bags, bag_spot: d.bag_spot, frequency: d.frequency, note: d.note,
+      first_pickup: d.first_pickup, skipped_dates: d.skipped_dates, stopped_at: d.stopped_at,
+      consent_pickup_emails_at: d.consent_pickup_emails_at, consent_newsletter: d.consent_newsletter,
+      consent_newsletter_at: d.consent_newsletter_at, pickups: countBy[d.code] || 0, bags_total: bagsBy[d.code] || 0
+    };
+  });
+  return { ok: true, signups: rows };
+}
+
+/* ---------- thank-you and rebook emails ---------- */
+
+function emailShell_(heading, inner) {
+  return '<div style="background:#f4f3da;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#101e37">' +
+    '<div style="max-width:560px;margin:0 auto;background:#ffffff;border:3px solid #0a1428">' +
+    '<div style="background:#101e37;color:#f4f3da;padding:20px 24px;font-size:20px;font-weight:bold">' + escHtml_(heading) + '</div>' +
+    '<div style="padding:24px;font-size:16px;line-height:1.5">' + inner + '</div></div></div>';
+}
+
+function sendPickupResult_(d, date, outcome, bags, s) {
+  var time = s.bags_out_time || '[TIME]';
+  var base = s.site_url ? String(s.site_url).replace(/\/+$/, '') : '';
+  var link = base ? base + '/my-pickup.html?code=' + encodeURIComponent(d.code) : '';
+  var book = base ? base + '/#book' : '';
+  var firstName = String(d.name || '').split(/\s+/)[0] || 'there';
+  var spot = d.bag_spot === 'Other' ? 'the spot you described' : 'your ' + String(d.bag_spot || 'door').toLowerCase();
+  var next = schedule_(d, s).filter(function (p) { return p.date > date && !p.skipped; })[0];
+  next = next && next.date;
+  var once = d.frequency === 'Just once';
+  var h = escHtml_;
+  var subject, lines = [], html = [];
+
+  function para(t, style) { lines.push(t, ''); html.push('<p style="margin:0 0 16px' + (style || '') + '">' + h(t) + '</p>'); }
+
+  para('Hi ' + firstName + ',');
+  if (outcome === 'collected') {
+    var nb = bags + (bags === 1 ? ' bag' : ' bags');
+    subject = 'Thank you! We picked up ' + nb;
+    para('On ' + fmtLong_(date) + ' we picked up ' + nb + ' of empties from ' + spot + '. Thank you! Every refund goes to mental health supports for independent artists in Alberta.');
+    if (once) para('That was your one pickup. Got more empties? You can book another pickup anytime' + (book ? ': ' + book : ' on the bottle drive page.'));
+    else if (next) para('Your next pickup is ' + fmtLong_(next) + '. Bags out by ' + time + ', marked “Homegrown”. Need a week off? Skip it in My pickup.');
+    else para('That was the last pickup of this year’s drive. Thanks for being part of it.');
+  } else {
+    subject = 'We missed your bags on Thursday';
+    para('Our driver came by on ' + fmtLong_(date) + ' but didn’t find bags at ' + spot + '. No problem.');
+    if (next) para((once ? 'We’ve rebooked you for ' : 'We’ll try again on ') + fmtLong_(next) + '. Bags out by ' + time + ', marked “Homegrown”, and the driver will find them.');
+    else para('The drive has wrapped up, so we can’t come back this time. Thank you for thinking of us.');
+    if (next) para('If something’s changed, you can skip that week, update where the bags go, or stop pickups in My pickup.');
+  }
+  lines.push(link ? 'My pickup: ' + link + '\n' : '');
+  if (link) html.push('<p style="margin:0 0 20px"><a href="' + h(link) + '" style="display:inline-block;background:#ce5352;color:#ffffff;font-weight:bold;padding:12px 20px;text-decoration:none;border:3px solid #0a1428">Open My pickup</a></p>');
+  var foot = 'Your pickup code is ' + d.code + '. Homegrown is a non-profit collective, not a registered charity, so we can’t issue tax receipts.';
+  lines.push(foot, '', 'Homegrown Arts & Media Collective');
+  html.push('<p style="margin:0;font-size:13px;color:#33405a">' + h(foot) + '</p>');
+
+  var opts = { name: 'Homegrown Bottle Drive', htmlBody: emailShell_('Homegrown Holiday Bottle Drive', html.join('')) };
+  if (s.contact_email && /@/.test(s.contact_email)) opts.replyTo = s.contact_email;
+  MailApp.sendEmail(d.email, subject, lines.join('\n'), opts);
+}
+
+/* =================================================================
    Pickup dates (same rules as js/site.js)
    ================================================================= */
 
@@ -419,6 +762,11 @@ function sheet_(name, cols) {
       sh.setFrozenRows(1);
       sh.getRange(1, 1, sh.getMaxRows(), cols.length).setNumberFormat('@'); // plain text: no date auto-conversion
     }
+  } else if (cols && sh.getLastColumn() < cols.length) {
+    // A column was added in a later version of this script: extend the header row.
+    var from = sh.getLastColumn() + 1, extra = cols.slice(from - 1);
+    sh.getRange(1, from, 1, extra.length).setValues([extra]).setFontWeight('bold');
+    sh.getRange(1, from, sh.getMaxRows(), extra.length).setNumberFormat('@');
   }
   return sh;
 }
@@ -495,12 +843,13 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bottle drive')
     .addItem('Set up tabs', 'setup')
     .addItem('Send a test confirmation email to me', 'sendTestEmail')
+    .addItem('Send test thank-you and rebook emails to me', 'sendTestResultEmails')
     .addSeparator()
     .addItem('Delete personal data (after the campaign)', 'purgePersonalData')
     .addToUi();
 }
 
-// Creates the four tabs with headers and seeds Settings. Safe to run again.
+// Creates the tabs with headers, seeds Settings and adds you to Team. Safe to run again.
 function setup() {
   sheet_(TAB.signups, SIGNUP_COLS);
   var pk = sheet_(TAB.pickups, PICKUP_COLS);
@@ -511,6 +860,11 @@ function setup() {
   var have = st.getLastRow() > 1 ? st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
   SETTINGS_SEED.forEach(function (r) { if (have.indexOf(r[0]) === -1) st.appendRow(r); });
   st.setColumnWidth(1, 160); st.setColumnWidth(2, 320); st.setColumnWidth(3, 520);
+  var tm = sheet_(TAB.team, TEAM_COLS);
+  tm.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['team', 'driver'], true).build());
+  tm.getRange('D2:D').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['yes', 'no'], true).build());
+  var me = Session.getActiveUser().getEmail();
+  if (me && tm.getLastRow() < 2) tm.appendRow([me.toLowerCase(), 'Me', 'team', 'yes', isoNow_()]);
   var sg = sheet_(TAB.signups, SIGNUP_COLS);
   sg.getRange('B2:B').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUSES, true).build());
   CacheService.getScriptCache().remove('settings');
@@ -522,6 +876,15 @@ function sendTestEmail() {
   sendConfirmation_({ name: 'Test Donor', email: me, address: '123 Example St', city: 'Calgary', zone: 'South', bags: '3–5', bag_spot: 'Front step', frequency: 'Every Thursday' },
     'HG-TEST', firstPickup_(s, nowAB_()) || '2026-12-10', s);
   SpreadsheetApp.getUi().alert('Test email sent to ' + me + '.');
+}
+
+function sendTestResultEmails() {
+  var me = Session.getActiveUser().getEmail();
+  var s = settings_(), dates = pickupThursdays_(s);
+  var d = { code: 'HG-TEST', name: 'Test Donor', email: me, bag_spot: 'Front step', frequency: 'Every Thursday', first_pickup: dates[0], skipped_dates: '', stopped_at: '' };
+  sendPickupResult_(d, dates[0], 'collected', 4, s);
+  sendPickupResult_(d, dates[0], 'bags_not_out', '', s);
+  SpreadsheetApp.getUi().alert('Test thank-you and rebook emails sent to ' + me + '.');
 }
 
 // After the campaign: blanks names, emails, addresses and notes in Signups.

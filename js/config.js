@@ -26,7 +26,7 @@ window.HG_CONFIG = {
     programs: '#',
     events: '#',
     sparks: '#',
-    instagram: 'https://www.instagram.com/weare.homegrown/',
+    instagram: 'https://instagram.com/weare.homegrown',
     discord: '#',
     emailList: '#'
   },

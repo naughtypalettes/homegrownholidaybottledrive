@@ -34,6 +34,17 @@ window.HG_CONFIG = {
   settings: {
     goal: '2500',                  // confirmed by Amar
     campaign_start: '2026-12-10',  // first pickup Thursday
-    zones: 'South, North, East, West, Downtown' // [CONFIRM ZONES]
+    zones: 'South, North, East, West, Downtown', // [CONFIRM ZONES]
+
+    // "Why it matters": Canada Council for the Arts, Arts Community Pulse
+    // Survey, Final Report (Dec 2024). National survey of 7,255 respondents.
+    // A value in the Sheet's Settings tab overrides these.
+    research_1: 'In a 2024 national survey of 7,255 artists and arts groups, 89% reported mental health and well-being challenges, and almost half called them significant or extensive. Seven in ten described their finances as unstable, as costs rise faster than income. For Deaf and disabled, gender-diverse, 2SLGBTQI+ and young artists, serious challenges reach 64% to 71%.',
+    stat_1: '89%',
+    stat_1_label: 'of artists report mental health challenges · Canada Council Pulse Survey, 2024',
+    stat_2: '95%',
+    stat_2_label: 'find it challenging to keep working in the arts · Canada Council Pulse Survey, 2024',
+    stat_3: '71%',
+    stat_3_label: 'call their finances unstable · Canada Council Pulse Survey, 2024'
   }
 };

@@ -32,6 +32,8 @@ Open `index.html` in a browser. While `appsScriptUrl` in `js/config.js` is blank
 
 When you change `Code.gs` later, use **Deploy → Manage deployments → Edit → New version**. That keeps the same URL.
 
+**Upgrading after the Dec 1 team feedback:** paste in the new `Code.gs`, run **Bottle drive → Set up tabs** once, then deploy a new version. Set up tabs adds the new Settings rows (`moved_dates`, `holiday_cutoff_day`, `monthly_dates`, `not_accepted`) and the `monthly_after` columns, fills in the confirmed values wherever a Settings row is still blank, and replaces the old placeholder zone list. It never overwrites a value you typed.
+
 **Upgrading an existing Sheet to the team page:** paste in the new `Code.gs`, run **Bottle drive → Set up tabs** once (it adds the *Team* tab and the new `email_sent_at` column in *Pickups*, and touches nothing else), then deploy a new version as above.
 
 ## Updating placeholders (no code changes)
@@ -41,9 +43,13 @@ Everything shown on the page as `[BRACKETS]` is a row in the Sheet's **Settings*
 - Leave a value **blank** and the page keeps showing the `[PLACEHOLDER]`.
 - Enter a single **`-`** to hide a placeholder that turned out to need no extra text (for example `prep_rules` if there are no prep rules).
 - `raised`, `households` and `businesses`: update these after each depot run. The 20-block progress bar fills from `raised` ÷ `goal`.
-- `skip_dates`: Thursdays with no pickup, such as `2026-12-24, 2026-12-31`. Pickup schedules and first-pickup dates adjust automatically.
+- `skip_dates`: Thursdays with no pickup at all. Pickup schedules and first-pickup dates adjust automatically.
+- `moved_dates`: Thursdays moved to another day, as `original > new`. Set to `2026-12-24 > 2026-12-28, 2026-12-31 > 2027-01-04` (Christmas Eve and New Year's Eve move to the Monday after).
+- `cutoff_day` / `cutoff_time` / `holiday_cutoff_day`: sign-ups close Tuesday at 6 pm for that Thursday. For a moved holiday pickup they close Monday at 6 pm in the week of the original Thursday (Mon Dec 21 for Dec 28, Mon Dec 28 for Jan 4).
+- `end_date`: the last weekly pickup, Thu Jan 28, 2027.
+- `monthly_dates`: pickup days after the drive for donors who ticked "Keep going after January, once a month" (column `monthly_after` in Signups). Blank until the team picks them. Once filled in, those days show on the team page and in those donors' My pickup.
 - `partners`: one venue per line, `Name | logo URL | website`. The logo grid stays hidden until 3 venues are listed.
-- `zones`: the "Area of the city" menu options.
+- `zones`: the Calgary "Area of the city" menu options (Downtown/Beltline, SW, SE, NW, NE). Red Deer is one area: Red Deer donors don't see the menu and are saved with zone `Red Deer`.
 
 ## How a sign-up works
 
@@ -53,7 +59,7 @@ Everything shown on the page as `[BRACKETS]` is a row in the Sheet's **Settings*
 4. The confirmation email goes out (code, first Thursday, "bags out by [TIME], marked Homegrown"), and the status changes to `confirmed`.
 5. The donor sees the confirmation screen, which links to My pickup.
 
-**First pickup:** this is the first Thursday, from Thu Dec 10, 2026, that is still before the weekly sign-up cutoff and isn't in `skip_dates`. Until a cutoff is set, sign-ups close at the end of the Wednesday before each Thursday. That's a stand-in, not a confirmed rule.
+**First pickup:** this is the first pickup day, from Thu Dec 10, 2026, that is still before its sign-up cutoff (Tuesday 6 pm, or Monday 6 pm for the two moved holiday weeks). After the cutoff for Thu Jan 28, 2027, the form says the drive has wrapped.
 
 ## Pickup team page (`team.html`)
 
@@ -84,6 +90,6 @@ You can also still work directly in the Sheet. Rows you add to **Pickups** by ha
 
 ## Limits and clean-up
 
-**After the campaign:** **Bottle drive → Delete personal data** blanks every name, email, address and driver note in Signups. It keeps codes, zones and bag counts for totals. Newsletter opt-ins are kept because those donors consented separately.
+**After the campaign:** **Bottle drive → Delete personal data** blanks every name, email, address and driver note in Signups, except donors still on monthly pickups (run it again once they stop). It keeps codes, zones and bag counts for totals. Newsletter opt-ins are kept because those donors consented separately.
 
 **Email limits:** Apps Script can send about 100 emails a day from a free Gmail account, or 1,500 a day from Google Workspace. Every sign-up, collected stop and missed stop sends one email, so a busy Thursday on a free account can hit the limit. If it does, the sign-up or pickup is still saved: a sign-up stays `registered` and the donor is told to keep their code, and the team page says the email didn't send. Use a Workspace account if the drive grows past about 80 stops a week.

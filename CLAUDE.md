@@ -109,6 +109,16 @@ Required: keep the `prefers-reduced-motion: reduce` rule, which stops all motion
 
 ## 7. Placeholders (never invent these)
 
+**Confirmed by the team on Dec 1, 2026** (now live as Settings values, editable in the Sheet):
+- Dec 24 and Dec 31 pickups move to **Mon Dec 28** and **Mon Jan 4**.
+- Cutoff: **Tuesday 6 pm** for that Thursday; **Monday 6 pm** in the two holiday weeks.
+- Bags out by **10 am**, at the **front door or in front of the garage**.
+- Zones (Calgary): **Downtown/Beltline, SW, SE, NW, NE**.
+- Accepted: anything with an Alberta deposit (aluminum cans, plastic and glass bottles, juice boxes and cartons, drink pouches, milk and milk-alternative containers). Not accepted: non-beverage containers, broken glass, anything still full. Prep: empty, lids on fine, no sorting.
+- Last weekly pickup: **Thu Jan 28, 2027**. Donors can opt in to **monthly pickups** after that; the monthly dates are still to be set (`monthly_dates`).
+
+Still open:
+
 Everything in `[BRACKETS]` is unconfirmed. Leave it visible, or make it easy to edit (CMS fields or a single config object):
 
 - `[$ RAISED]`, `[N] households`, `[N] businesses`: update after each depot run. The goal of **$2,500** is the meeting minimum; **ASK** whether it's final.

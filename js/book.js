@@ -69,14 +69,33 @@
     }).join('');
   }
 
+  // The zone menu is Calgary's (Downtown/Beltline and the quadrants). Red Deer is one
+  // area, so for Red Deer the menu is hidden and the zone is simply "Red Deer".
   function renderZones(s) {
     var sel = $('#h-zone');
-    if (!sel || HG.blank(s.zones)) return;
-    var zones = String(s.zones).split(/\s*[,\n]\s*/).filter(Boolean);
+    if (!sel) return;
+    var redDeer = form && radio('city') === 'Red Deer';
+    var field = $('#h-zone-field');
+    if (field) field.hidden = redDeer;
+    if (redDeer) {
+      sel.innerHTML = '<option selected>Red Deer</option>';
+      return;
+    }
+    var zones = String(s.zones || '').split(/\s*[,\n]\s*/).filter(Boolean);
+    if (!zones.length) zones = HG.$$('option', sel).map(function (o) { return o.value; }).filter(function (z) { return z && z !== 'Red Deer'; });
     var current = sel.value;
     sel.innerHTML = '<option value="">Choose your area</option>' + zones.map(function (z) {
       return '<option' + (z === current ? ' selected' : '') + '>' + esc(z) + '</option>';
     }).join('');
+  }
+
+  // "Keep going after January" only makes sense for weekly donors.
+  function syncMonthly() {
+    var box = $('#h-monthly-field');
+    if (!box || !form) return;
+    var weekly = radio('frequency') !== 'Just once';
+    box.hidden = !weekly;
+    if (!weekly) form.elements.monthly_after.checked = false;
   }
 
   /* ---------- validation ---------- */
@@ -140,6 +159,7 @@
       bags: radio('bags'),
       bag_spot: value('bag_spot'),
       frequency: radio('frequency'),
+      monthly_after: radio('frequency') !== 'Just once' && !!(form.elements.monthly_after && form.elements.monthly_after.checked),
       note: value('note'),
       consent_pickup_emails: form.elements.consent_pickup_emails.checked,
       consent_newsletter: form.elements.consent_newsletter.checked,
@@ -164,9 +184,12 @@
   function renderConfirm(data, sent) {
     var s = HG.settings;
     var time = HG.blank(s.bags_out_time) ? '[TIME]' : s.bags_out_time;
-    var first = data.first_pickup ? HG.fmtLong(data.first_pickup) : 'the next pickup Thursday';
+    var first = data.first_pickup ? HG.fmtLong(data.first_pickup) : 'the next pickup day';
+    var firstDay = data.first_pickup ? HG.fmtLong(data.first_pickup).split(',')[0] : 'pickup day';
     var once = sent.frequency === 'Just once';
-    var spot = sent.bag_spot === 'Other' ? 'the spot you described' : 'your ' + sent.bag_spot.toLowerCase();
+    var spot = HG.spotPhrase(sent.bag_spot);
+    var moved = HG.movedText(s);
+    var end = HG.blank(s.end_date) ? '' : HG.fmtLong(s.end_date);
     var firstName = sent.name.split(/\s+/)[0];
     var mail = HG.blank(s.contact_email) ? '' : ' or email <a href="mailto:' + esc(s.contact_email) + '">' + esc(s.contact_email) + '</a>';
 
@@ -183,7 +206,9 @@
       '</div>' +
       '<p style="margin:0;font-size:18px;line-height:1.5">' +
         (once ? 'Just this once: we’ll come by on ' + esc(first) + '.'
-              : 'Then every Thursday after that, until you skip a week or stop.') +
+              : 'Then every Thursday after that' + (end ? ' until ' + esc(end) : '') + ', unless you skip a week or stop.' +
+                (moved ? ' Holiday weeks, we come ' + esc(moved) + ' instead.' : '') +
+                (sent.monthly_after ? ' After that, you’re on our monthly list: we’ll email you the dates.' : '')) +
       '</p>' +
       '<div><h4 class="hg-eyebrow" style="font-weight:700">Next steps</h4><ol class="hg-steps">' +
         '<li><span class="hg-n" aria-hidden="true">1</span><span><strong>Check your email.</strong> ' +
@@ -191,7 +216,7 @@
             ? 'We couldn’t send your confirmation email just now, so keep a note of your code. We’ll try again.'
             : 'We sent your code to ' + esc(sent.email) + '. Not there? Check your spam folder.') + '</span></li>' +
         '<li><span class="hg-n" aria-hidden="true">2</span><span><strong>Mark your bags “Homegrown”.</strong> Any marker or sticky note works.</span></li>' +
-        '<li><span class="hg-n" aria-hidden="true">3</span><span><strong>Bags out by ' + esc(time) + ' on Thursday</strong>, at ' + esc(spot) + '. No need to be home.</span></li>' +
+        '<li><span class="hg-n" aria-hidden="true">3</span><span><strong>Bags out by ' + esc(time) + ' on ' + esc(firstDay) + '</strong>, at ' + esc(spot) + '. No need to be home.</span></li>' +
       '</ol></div>' +
       '<div class="hg-note">Need to skip a week, change your details or stop? Use <strong>My pickup</strong> with your code and email' + mail + '.</div>' +
       '<div class="hg-actions">' +
@@ -211,6 +236,8 @@
       form.reset();
       form.elements.consent_pickup_emails.checked = false;
       HG.syncChoices(form);
+      renderZones(HG.settings);
+      syncMonthly();
       box.hidden = true;
       form.hidden = false;
       form.elements.name.focus();
@@ -265,7 +292,11 @@
         ids.forEach(function (id) { if (/err/.test(id)) { var el = document.getElementById(id); if (el) el.textContent = ''; } });
       }
     });
+    renderZones(HG.settings);
+    syncMonthly();
     form.addEventListener('change', function (e) {
+      if (e.target.name === 'city') renderZones(HG.settings);
+      if (e.target.name === 'frequency') syncMonthly();
       if (e.target.type === 'radio' || e.target.type === 'checkbox') {
         var fs = e.target.closest('fieldset');
         var errId = fs ? fs.getAttribute('aria-describedby') : e.target.getAttribute('aria-describedby');

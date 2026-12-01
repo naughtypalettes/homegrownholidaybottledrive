@@ -34,7 +34,19 @@ window.HG_CONFIG = {
   settings: {
     goal: '2500',                  // confirmed by Amar
     campaign_start: '2026-12-10',  // first pickup Thursday
-    zones: 'South, North, East, West, Downtown', // [CONFIRM ZONES]
+
+    // Confirmed by the team, Dec 1 2026
+    end_date: '2027-01-28',        // last Thursday of January
+    moved_dates: '2026-12-24 > 2026-12-28, 2026-12-31 > 2027-01-04', // holiday Thursdays move to the Monday after
+    cutoff_day: 'Tuesday',
+    cutoff_time: '6 pm',
+    holiday_cutoff_day: 'Monday',  // in the two holiday weeks (Mon Dec 21, Mon Dec 28)
+    bags_out_time: '10 am',
+    zones: 'Downtown/Beltline, SW, SE, NW, NE', // Calgary. Red Deer is one area.
+    zones_note: '-',
+    accepted_list: 'That means aluminum cans, plastic and glass bottles, juice boxes and cartons, drink pouches, and milk and milk-alternative containers. We can’t take non-beverage containers, broken glass or anything still full.',
+    prep_rules: 'Just empty them out, no liquid left. Lids on are fine, and no sorting needed.',
+    not_accepted: 'No non-beverage containers, broken glass or anything still full.',
 
     // "Why it matters": Canada Council for the Arts, Arts Community Pulse
     // Survey, Final Report (Dec 2024). National survey of 7,255 respondents.

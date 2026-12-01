@@ -23,13 +23,13 @@
   function previewStops(date) {
     if (!sample) {
       var raw = [
-        ['HG-7KQ4', 'Sam Rivera', '412 Elbow Dr SW', 'Calgary', 'South', '3–5', 'Front step', '', 'Every Thursday'],
-        ['HG-M3XR', 'Priya N.', '88 Mahogany Blvd SE', 'Calgary', 'South', '6–10', 'Garage pad', 'Blue bin beside the garage', 'Every Thursday'],
-        ['HG-TQ9P', 'Jordan Lee', '1500 7 St SW, unit 4', 'Calgary', 'Downtown', '1–2', 'Side door', '', 'Just once'],
-        ['HG-W8DN', 'Alex Chen', '23 Woodbine Rd SW', 'Calgary', 'South', '10+', 'Back gate / alley', 'Gate code 4410', 'Every Thursday'],
-        ['HG-ZP2K', 'Morgan Diaz', '310 Edgemont Blvd NW', 'Calgary', 'North', '3–5', 'Front step', '', 'Every Thursday'],
-        ['HG-HB5S', 'Taylor Brooks', '4902 Ross St', 'Red Deer', 'Downtown', '1–2', 'Other', 'Under the porch bench', 'Just once'],
-        ['HG-EV6C', 'Casey Wong', '77 Inglewood Dr', 'Red Deer', 'East', '3–5', 'Front step', '', 'Every Thursday']
+        ['HG-7KQ4', 'Sam Rivera', '412 Elbow Dr SW', 'Calgary', 'SW', '3–5', 'Front door', '', 'Every Thursday'],
+        ['HG-M3XR', 'Priya N.', '88 Mahogany Blvd SE', 'Calgary', 'SE', '6–10', 'In front of the garage', 'Blue bin beside the garage', 'Every Thursday'],
+        ['HG-TQ9P', 'Jordan Lee', '1500 7 St SW, unit 4', 'Calgary', 'Downtown/Beltline', '1–2', 'Other', 'Lobby, buzz 4', 'Just once'],
+        ['HG-W8DN', 'Alex Chen', '23 Woodbine Rd SW', 'Calgary', 'SW', '10+', 'In front of the garage', '', 'Every Thursday'],
+        ['HG-ZP2K', 'Morgan Diaz', '310 Edgemont Blvd NW', 'Calgary', 'NW', '3–5', 'Front door', '', 'Every Thursday'],
+        ['HG-HB5S', 'Taylor Brooks', '4902 Ross St', 'Red Deer', 'Red Deer', '1–2', 'Other', 'Under the porch bench', 'Just once'],
+        ['HG-EV6C', 'Casey Wong', '77 Inglewood Dr', 'Red Deer', 'Red Deer', '3–5', 'Front door', '', 'Every Thursday']
       ];
       sample = raw.map(function (r, i) {
         return { code: r[0], name: r[1], address: r[2], city: r[3], zone: r[4], bags: r[5], bag_spot: r[6], note: r[7],
@@ -241,14 +241,14 @@
 
   function renderRoute() {
     var date = route.date;
-    $('#tm-route-title').textContent = date ? 'Route for ' + HG.fmtLong(date) : 'No pickup Thursdays';
+    $('#tm-route-title').textContent = date ? 'Route for ' + HG.fmtLong(date) : 'No pickup days';
     var city = $('#f-city').value, zone = $('#f-zone').value;
     renderStats(route.stops.filter(function (s) { return (!city || s.city === city) && (!zone || s.zone === zone); }));
     var list = visibleStops();
     $('#tm-stops').innerHTML = list.map(stopHtml).join('');
     var empty = $('#tm-empty');
     empty.hidden = list.length > 0;
-    empty.textContent = !route.stops.length ? 'No one is booked for this Thursday yet.'
+    empty.textContent = !route.stops.length ? 'No one is booked for this pickup day yet.'
       : $('#f-state').value === 'todo' ? 'All done for these filters. Nice work!' : 'No stops match these filters.';
   }
 
@@ -386,7 +386,7 @@
     $('#tm-s-rows').innerHTML = rows.length ? rows.map(function (s) {
       return '<tr' + (s.stopped_at ? ' class="is-stopped"' : '') + '><td class="hg-mono">' + esc(s.code) + '</td><td>' + esc(s.name) + '<br><span class="hg-hint">' + esc(s.email) + '</span></td>' +
         '<td>' + esc(s.address) + (s.note ? '<br><span class="hg-hint">' + esc(s.note) + '</span>' : '') + '</td><td>' + esc(s.city) + ' · ' + esc(s.zone) + '</td>' +
-        '<td>' + esc(s.bags) + '<br><span class="hg-hint">' + esc(s.bag_spot) + '</span></td><td>' + esc(s.frequency) + '<br><span class="hg-hint">from ' + esc(s.first_pickup ? HG.fmtMonthDay(s.first_pickup) : '—') + '</span></td>' +
+        '<td>' + esc(s.bags) + '<br><span class="hg-hint">' + esc(s.bag_spot) + '</span></td><td>' + esc(s.frequency) + (s.monthly_after === 'yes' ? ' + monthly' : '') + '<br><span class="hg-hint">from ' + esc(s.first_pickup ? HG.fmtMonthDay(s.first_pickup) : '—') + '</span></td>' +
         '<td>' + esc(s.stopped_at ? 'stopped' : s.status) + '</td><td>' + esc(s.pickups ? bagsWord(s.bags_total) + ' · ' + s.pickups + '×' : '—') + '</td></tr>';
     }).join('') : '<tr><td colspan="8">No sign-ups match these filters.</td></tr>';
   }
@@ -415,7 +415,7 @@
   }
   function exportSignups() {
     download('signups-' + HG.nowAB().ymd + '.csv',
-      ['code', 'status', 'created_at', 'name', 'email', 'address', 'city', 'zone', 'bags', 'bag_spot', 'frequency', 'note', 'first_pickup',
+      ['code', 'status', 'created_at', 'name', 'email', 'address', 'city', 'zone', 'bags', 'bag_spot', 'frequency', 'monthly_after', 'note', 'first_pickup',
         'skipped_dates', 'stopped_at', 'consent_pickup_emails_at', 'consent_newsletter', 'consent_newsletter_at', 'pickups', 'bags_total'], visibleSignups());
   }
 

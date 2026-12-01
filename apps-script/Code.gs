@@ -5,6 +5,8 @@
  * deployed as a web app. The website calls it to:
  *   - read the public "Settings" tab (amount raised, bags-out time, FAQ details...)
  *   - register a pickup: save a row, create the HG-XXXX code, send the confirmation email
+ *     (pickups run every Thursday; holiday weeks can move to another day via moved_dates,
+ *     and donors can opt in to monthly pickups after the drive via monthly_dates)
  *   - run My pickup: look up by code + email, skip/unskip a Thursday, edit details,
  *     change email preferences, stop pickups
  *   - run the pickup team page (team.html): emailed sign-in code, Thursday route,
@@ -23,7 +25,8 @@ var SIGNUP_COLS = [
   'code', 'status', 'created_at', 'name', 'email', 'address', 'city', 'zone', 'bags', 'bag_spot',
   'frequency', 'note', 'first_pickup', 'skipped_dates',
   'consent_pickup_emails', 'consent_pickup_emails_at', 'consent_newsletter', 'consent_newsletter_at',
-  'confirmation_sent_at', 'stopped_at', 'updated_at'
+  'confirmation_sent_at', 'stopped_at', 'updated_at',
+  'monthly_after', 'monthly_after_at' // "yes" = keep going once a month after the drive wraps
 ];
 // Pickups tab: one row per address per Thursday, filled in by the pickup team.
 var PICKUP_COLS = ['pickup_date', 'code', 'outcome', 'bags_collected', 'driver', 'recorded_at', 'notes', 'email_sent_at'];
@@ -34,7 +37,10 @@ var NEWSLETTER_COLS = ['email', 'name', 'consented_at', 'source', 'withdrawn_at'
 var STATUSES = ['registered', 'confirmed', 'collected', 'counted', 'skipped', 'bags_not_out'];
 var CITIES = ['Calgary', 'Red Deer'];
 var BAGS = ['1–2', '3–5', '6–10', '10+'];
-var SPOTS = ['Front step', 'Side door', 'Back gate / alley', 'Garage pad', 'Other'];
+var SPOTS = ['Front door', 'In front of the garage', 'Other'];
+// Options from the first version of the form. Existing sign-ups may still have them.
+var LEGACY_SPOTS = ['Front step', 'Side door', 'Back gate / alley', 'Garage pad'];
+var RED_DEER_ZONE = 'Red Deer'; // Red Deer is one area; the zone menu is Calgary's
 var FREQS = ['Every Thursday', 'Just once'];
 
 // Settings tab rows: [key, value, what it's for]. Blank value = still a [PLACEHOLDER] on the site.
@@ -44,15 +50,19 @@ var SETTINGS_SEED = [
   ['households', '', '[N] households signed up so far.'],
   ['businesses', '', '[N] businesses signed up so far.'],
   ['campaign_start', '2026-12-10', 'First pickup Thursday (YYYY-MM-DD).'],
-  ['end_date', '', '[END DATE] Last pickup Thursday (YYYY-MM-DD).'],
-  ['skip_dates', '', 'Thursdays with NO pickup, comma-separated YYYY-MM-DD (e.g. 2026-12-24, 2026-12-31). Still to decide.'],
-  ['bags_out_time', '', '[TIME] Bags-out time as donors should read it, e.g. "8 am".'],
-  ['cutoff_day', '', '[CUTOFF] Weekday of the sign-up cutoff, e.g. "Tuesday". Blank = sign-ups close at the end of Wednesday.'],
-  ['cutoff_time', '', 'Time of the cutoff, e.g. "6 pm" or "18:00". Blank = 11:59 pm.'],
-  ['zones', 'South, North, East, West, Downtown', '[CONFIRM ZONES] Options in the "Area of the city" menu, comma-separated.'],
-  ['zones_note', '', '[CONFIRM ZONES] Extra text in the FAQ "Which areas do you cover?" answer. "-" hides the placeholder.'],
-  ['accepted_list', '', '[CONFIRM LIST] Extra text in the FAQ "What can I donate?" answer. "-" hides the placeholder.'],
-  ['prep_rules', '', '[CONFIRM ANY PREP RULES] Extra text in the "What we take" box. "-" hides the placeholder.'],
+  ['end_date', '2027-01-28', 'Last weekly pickup Thursday (YYYY-MM-DD). Confirmed: last Thursday of January.'],
+  ['skip_dates', '', 'Thursdays with NO pickup at all, comma-separated YYYY-MM-DD.'],
+  ['moved_dates', '2026-12-24 > 2026-12-28, 2026-12-31 > 2027-01-04', 'Thursdays moved to another day: "original > new", comma-separated. Confirmed: Christmas Eve and New Year\'s Eve move to the Monday after.'],
+  ['bags_out_time', '10 am', 'Bags-out time as donors should read it. Confirmed: 10 am.'],
+  ['cutoff_day', 'Tuesday', 'Weekday of the sign-up cutoff before each Thursday. Confirmed: Tuesday.'],
+  ['cutoff_time', '6 pm', 'Time of the cutoff, e.g. "6 pm" or "18:00". Confirmed: 6 pm.'],
+  ['holiday_cutoff_day', 'Monday', 'Cutoff weekday for a moved holiday pickup, in the week of the original Thursday (Mon Dec 21 for Dec 28, Mon Dec 28 for Jan 4).'],
+  ['monthly_dates', '', 'Monthly pickup days after the drive, for donors who chose "Keep going after January". Comma-separated YYYY-MM-DD. Blank until the team picks them.'],
+  ['zones', 'Downtown/Beltline, SW, SE, NW, NE', 'Calgary areas in the "Area of the city" menu, comma-separated. Red Deer is one area and has no menu.'],
+  ['zones_note', '-', 'Extra text in the FAQ "Which areas do you cover?" answer. "-" hides it.'],
+  ['accepted_list', 'That means aluminum cans, plastic and glass bottles, juice boxes and cartons, drink pouches, and milk and milk-alternative containers. We can’t take non-beverage containers, broken glass or anything still full.', 'Extra text in the FAQ "What can I donate?" answer.'],
+  ['prep_rules', 'Just empty them out, no liquid left. Lids on are fine, and no sorting needed.', 'Prep text in the "What we take" box.'],
+  ['not_accepted', 'No non-beverage containers, broken glass or anything still full.', 'What we can\'t take, in the "What we take" box.'],
   ['contact_email', '', '[BOTTLE DRIVE EMAIL] Public contact address. Also the reply-to on donor emails.'],
   ['site_url', '', 'Web address of the bottle drive page (e.g. https://example.org/bottle-drive). Used for the My pickup link in emails.'],
   ['research_1', 'In a 2024 national survey of 7,255 artists and arts groups, 89% reported mental health and well-being challenges, and almost half called them significant or extensive. Seven in ten described their finances as unstable, as costs rise faster than income. For Deaf and disabled, gender-diverse, 2SLGBTQI+ and young artists, serious challenges reach 64% to 71%.', 'Why it matters, paragraph 1. Source: Canada Council for the Arts, Arts Community Pulse Survey (Dec 2024).'],
@@ -130,10 +140,12 @@ function register_(b) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) invalid_('Enter a valid email address.');
   if (v.address.length < 5) invalid_('Enter the street address for pickup.');
   if (CITIES.indexOf(v.city) === -1) invalid_('Choose Calgary or Red Deer.');
-  if (zones.length && zones.indexOf(v.zone) === -1) invalid_('Choose the area of the city.');
+  if (v.city === 'Red Deer') v.zone = RED_DEER_ZONE;
+  else if (zones.length && zones.indexOf(v.zone) === -1) invalid_('Choose the area of the city.');
   if (BAGS.indexOf(v.bags) === -1) invalid_('Choose roughly how many bags.');
   if (SPOTS.indexOf(v.bag_spot) === -1) invalid_('Tell us where the bags will be.');
   if (FREQS.indexOf(v.frequency) === -1) invalid_('Choose every Thursday or just once.');
+  v.monthly_after = v.frequency === 'Every Thursday' && b.monthly_after === true;
   if (v.bag_spot === 'Other' && !v.note) invalid_('Tell the driver where to find your bags.');
   if (b.consent_pickup_emails !== true) invalid_('Tick "Email me about my pickups" so we can send your pickup code.');
 
@@ -155,7 +167,8 @@ function register_(b) {
       consent_pickup_emails: 'yes', consent_pickup_emails_at: stamp,
       consent_newsletter: b.consent_newsletter === true ? 'yes' : 'no',
       consent_newsletter_at: b.consent_newsletter === true ? stamp : '',
-      confirmation_sent_at: '', stopped_at: '', updated_at: stamp
+      confirmation_sent_at: '', stopped_at: '', updated_at: stamp,
+      monthly_after: v.monthly_after ? 'yes' : 'no', monthly_after_at: v.monthly_after ? stamp : ''
     };
     sh.appendRow(SIGNUP_COLS.map(function (c) { return safe_(row[c]); }));
     rowIndex = sh.getLastRow();
@@ -187,7 +200,14 @@ function sendConfirmation_(v, code, first, s) {
   var once = v.frequency === 'Just once';
   var link = s.site_url ? String(s.site_url).replace(/\/+$/, '') + '/my-pickup.html?code=' + encodeURIComponent(code) : '';
   var firstName = v.name.split(/\s+/)[0];
-  var spot = v.bag_spot === 'Other' ? 'the spot you described' : 'your ' + v.bag_spot.toLowerCase();
+  var spot = spotPhrase_(v.bag_spot);
+  var day = fmtLong_(first).split(',')[0];
+  var moved = movedText_(s);
+  var end = isYmd_(s.end_date) ? fmtLong_(s.end_date) : '';
+  var repeat = once ? 'Just this once.'
+    : 'Then every Thursday after that' + (end ? ' until ' + end : '') + ', unless you skip a week or stop.' +
+      (moved ? ' Holiday weeks, we come ' + moved + ' instead.' : '') +
+      (v.monthly_after ? ' After that, you’re on our monthly list, and we’ll email you the dates.' : '');
 
   var text = [
     'Hi ' + firstName + ',',
@@ -196,9 +216,10 @@ function sendConfirmation_(v, code, first, s) {
     '',
     'Your pickup code: ' + code,
     'First pickup: ' + when,
-    once ? 'Just this once.' : 'Then every Thursday after that, until you skip or stop.',
+    repeat,
     '',
-    'Bags out by ' + time + ', marked "Homegrown", at ' + spot + '. No need to be home.',
+    'Bags out by ' + time + ' on ' + day + ', marked "Homegrown", at ' + spot + '. No need to be home.',
+    'Empty containers only, no liquid left. Lids on are fine, and no sorting needed.',
     '',
     'Pickup address: ' + v.address + ', ' + v.city + ' (' + v.zone + ')',
     'Bags: ' + v.bags,
@@ -222,8 +243,9 @@ function sendConfirmation_(v, code, first, s) {
     '<td style="padding:16px 20px"><div style="font-size:13px">YOUR PICKUP CODE</div><div style="font-size:30px;font-weight:bold;color:#edbe69;letter-spacing:2px">' + h(code) + '</div></td>' +
     '<td style="padding:16px 20px"><div style="font-size:13px">FIRST PICKUP</div><div style="font-size:18px;font-weight:bold">' + h(when) + '</div></td>' +
     '</tr></table>' +
-    '<p style="margin:0 0 12px">' + (once ? 'Just this once.' : 'Then every Thursday after that, until you skip a week or stop.') + '</p>' +
-    '<p style="margin:0 0 20px"><strong>Bags out by ' + h(time) + ', marked “Homegrown”</strong>, at ' + h(spot) + '. No need to be home.</p>' +
+    '<p style="margin:0 0 12px">' + h(repeat) + '</p>' +
+    '<p style="margin:0 0 12px"><strong>Bags out by ' + h(time) + ' on ' + h(day) + ', marked “Homegrown”</strong>, at ' + h(spot) + '. No need to be home.</p>' +
+    '<p style="margin:0 0 20px">Empty containers only, no liquid left. Lids on are fine, and no sorting needed.</p>' +
     '<p style="margin:0 0 20px;font-size:14px;color:#33405a">Pickup address: ' + h(v.address) + ', ' + h(v.city) + ' (' + h(v.zone) + ')<br>Bags: ' + h(v.bags) + '</p>' +
     (link
       ? '<p style="margin:0 0 20px"><a href="' + h(link) + '" style="display:inline-block;background:#ce5352;color:#ffffff;font-weight:bold;padding:12px 20px;text-decoration:none;border:3px solid #0a1428">Open My pickup</a></p>'
@@ -267,6 +289,7 @@ function schedule_(d, s) {
   var skipped = splitDates_(d.skipped_dates);
   var all = pickupThursdays_(s).filter(function (t) { return t >= d.first_pickup; });
   if (d.frequency === 'Just once') all = all.slice(0, 1);
+  else if (d.monthly_after === 'yes') all = all.concat(monthlyDates_(s).filter(function (t) { return t >= d.first_pickup; }));
   return all.map(function (t) { return { date: t, skipped: skipped.indexOf(t) !== -1 }; });
 }
 
@@ -280,6 +303,7 @@ function profile_(d) {
   return {
     code: d.code, status: d.status, name: d.name, email: d.email, address: d.address, city: d.city,
     zone: d.zone, bags: d.bags, bag_spot: d.bag_spot, frequency: d.frequency, note: d.note,
+    monthly_after: d.monthly_after === 'yes',
     first_pickup: d.first_pickup, newsletter: d.consent_newsletter === 'yes', stopped: !!d.stopped_at,
     upcoming: upcoming, history: history
   };
@@ -296,9 +320,9 @@ function pickupsFor_(code) {
 
 function skip_(d, date, skip) {
   var s = settings_();
-  if (!isYmd_(date)) invalid_('Pick a Thursday.');
+  if (!isYmd_(date)) invalid_('Pick a pickup day.');
   var sched = schedule_(d, s).map(function (p) { return p.date; });
-  if (sched.indexOf(date) === -1) invalid_('That Thursday isn’t on your schedule.');
+  if (sched.indexOf(date) === -1) invalid_('That day isn’t on your schedule.');
   if (!beforeCutoff_(date, s, nowAB_())) invalid_('That pickup is already locked in. The route is set, but you can just leave no bags out.');
   var list = splitDates_(d.skipped_dates).filter(function (x) { return x !== date; });
   if (skip) list.push(date);
@@ -314,11 +338,28 @@ function update_(d, ch) {
   var out = {};
   if ('address' in ch) { out.address = clean_(ch.address, 200); if (out.address.length < 5) invalid_('Enter the street address for pickup.'); }
   if ('city' in ch) { out.city = clean_(ch.city, 40); if (CITIES.indexOf(out.city) === -1) invalid_('Choose Calgary or Red Deer.'); }
-  if ('zone' in ch) { out.zone = clean_(ch.zone, 60); if (zones.length && zones.indexOf(out.zone) === -1) invalid_('Choose the area of the city.'); }
+  var city = out.city || d.city;
+  if (city === 'Red Deer') { if ('zone' in ch || 'city' in ch) out.zone = RED_DEER_ZONE; }
+  else if ('zone' in ch || 'city' in ch) {
+    out.zone = 'zone' in ch ? clean_(ch.zone, 60) : d.zone;
+    if (zones.length && zones.indexOf(out.zone) === -1) invalid_('Choose the area of the city.');
+  }
   if ('bags' in ch) { out.bags = clean_(ch.bags, 10); if (BAGS.indexOf(out.bags) === -1) invalid_('Choose roughly how many bags.'); }
-  if ('bag_spot' in ch) { out.bag_spot = clean_(ch.bag_spot, 40); if (SPOTS.indexOf(out.bag_spot) === -1) invalid_('Tell us where the bags will be.'); }
+  if ('bag_spot' in ch) {
+    out.bag_spot = clean_(ch.bag_spot, 40);
+    var legacyOk = out.bag_spot === d.bag_spot && LEGACY_SPOTS.indexOf(out.bag_spot) !== -1;
+    if (SPOTS.indexOf(out.bag_spot) === -1 && !legacyOk) invalid_('Tell us where the bags will be.');
+  }
   if ('frequency' in ch) { out.frequency = clean_(ch.frequency, 40); if (FREQS.indexOf(out.frequency) === -1) invalid_('Choose every Thursday or just once.'); }
   if ('note' in ch) out.note = clean_(ch.note, 500);
+  var freq = out.frequency || d.frequency;
+  if ('monthly_after' in ch || 'frequency' in ch) {
+    var monthly = freq === 'Every Thursday' && ('monthly_after' in ch ? ch.monthly_after === true : d.monthly_after === 'yes');
+    if (monthly !== (d.monthly_after === 'yes')) {
+      out.monthly_after = monthly ? 'yes' : 'no';
+      out.monthly_after_at = isoNow_();
+    }
+  }
   var spot = out.bag_spot || d.bag_spot, note = 'note' in out ? out.note : d.note;
   if (spot === 'Other' && !note) invalid_('Tell the driver where to find your bags.');
   setCells_(d, out);
@@ -466,7 +507,7 @@ function allPickups_() {
 function stopFor_(d, entry, rec) {
   return {
     code: d.code, name: d.name, address: d.address, city: d.city, zone: d.zone, bags: d.bags,
-    bag_spot: d.bag_spot, note: d.note, frequency: d.frequency, stopped: !!d.stopped_at,
+    bag_spot: d.bag_spot, note: d.note, frequency: d.frequency, monthly_after: d.monthly_after === 'yes', stopped: !!d.stopped_at,
     skipped: !!(entry && entry.skipped),
     outcome: rec ? rec.outcome : '', bags_collected: rec ? rec.bags_collected : '',
     driver: rec ? rec.driver : '', recorded_at: rec ? rec.recorded_at : '', emailed: !!(rec && rec.email_sent_at)
@@ -490,7 +531,7 @@ function routeFor_(date, s) {
 
 function teamRoute_(m, b) {
   var s = settings_(), now = nowAB_();
-  var dates = pickupThursdays_(s);
+  var dates = allPickupDates_(s);
   var date = isYmd_(b.date) && dates.indexOf(b.date) !== -1 ? b.date : defaultRouteDate_(dates, now.ymd);
   return {
     ok: true, me: { name: m.name, role: m.role }, today: now.ymd, dates: dates, date: date,
@@ -516,7 +557,7 @@ function statusFromHistory_(d, recs) {
 function teamRecord_(m, b) {
   var s = settings_(), now = nowAB_();
   var date = String(b.date || ''), code = normCode_(b.code), outcome = String(b.outcome || '');
-  if (pickupThursdays_(s).indexOf(date) === -1) invalid_('That isn’t a pickup Thursday.');
+  if (allPickupDates_(s).indexOf(date) === -1) invalid_('That isn’t a pickup day.');
   if (date > now.ymd) invalid_('You can log a pickup on the day or after, not before.');
   if (['collected', 'bags_not_out', 'clear'].indexOf(outcome) === -1) invalid_('Choose Collected or Bags not out.');
   var bags = '';
@@ -534,7 +575,7 @@ function teamRecord_(m, b) {
     var recs = allPickups_();
     prev = recs.filter(function (p) { return p.code === code && p.pickup_date === date; })[0];
     var due = schedule_(d, s).some(function (p) { return p.date === date && !p.skipped; });
-    if (!prev && !due) invalid_('That address isn’t on the route for this Thursday.');
+    if (!prev && !due) invalid_('That address isn’t on the route for this day.');
 
     var pk = sheet_(TAB.pickups, PICKUP_COLS);
     if (outcome === 'clear') {
@@ -589,7 +630,7 @@ function teamRecord_(m, b) {
 // After the depot run: every "collected" row for that Thursday becomes "counted".
 function teamCounted_(m, b) {
   var s = settings_(), date = String(b.date || '');
-  if (pickupThursdays_(s).indexOf(date) === -1) invalid_('That isn’t a pickup Thursday.');
+  if (allPickupDates_(s).indexOf(date) === -1) invalid_('That isn’t a pickup day.');
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   var n = 0;
@@ -621,7 +662,7 @@ function teamSignups_(m) {
   var rows = allSignups_().map(function (d) {
     return {
       code: d.code, status: d.status, created_at: d.created_at, name: d.name, email: d.email, address: d.address,
-      city: d.city, zone: d.zone, bags: d.bags, bag_spot: d.bag_spot, frequency: d.frequency, note: d.note,
+      city: d.city, zone: d.zone, bags: d.bags, bag_spot: d.bag_spot, frequency: d.frequency, monthly_after: d.monthly_after, note: d.note,
       first_pickup: d.first_pickup, skipped_dates: d.skipped_dates, stopped_at: d.stopped_at,
       consent_pickup_emails_at: d.consent_pickup_emails_at, consent_newsletter: d.consent_newsletter,
       consent_newsletter_at: d.consent_newsletter_at, pickups: countBy[d.code] || 0, bags_total: bagsBy[d.code] || 0
@@ -645,8 +686,9 @@ function sendPickupResult_(d, date, outcome, bags, s) {
   var link = base ? base + '/my-pickup.html?code=' + encodeURIComponent(d.code) : '';
   var book = base ? base + '/#book' : '';
   var firstName = String(d.name || '').split(/\s+/)[0] || 'there';
-  var spot = d.bag_spot === 'Other' ? 'the spot you described' : 'your ' + String(d.bag_spot || 'door').toLowerCase();
+  var spot = spotPhrase_(d.bag_spot);
   var next = schedule_(d, s).filter(function (p) { return p.date > date && !p.skipped; })[0];
+  var monthlyLater = d.monthly_after === 'yes' && d.frequency !== 'Just once' && !d.stopped_at;
   next = next && next.date;
   var once = d.frequency === 'Just once';
   var h = escHtml_;
@@ -661,11 +703,13 @@ function sendPickupResult_(d, date, outcome, bags, s) {
     para('On ' + fmtLong_(date) + ' we picked up ' + nb + ' of empties from ' + spot + '. Thank you! Every refund goes to mental health supports for independent artists in Alberta.');
     if (once) para('That was your one pickup. Got more empties? You can book another pickup anytime' + (book ? ': ' + book : ' on the bottle drive page.'));
     else if (next) para('Your next pickup is ' + fmtLong_(next) + '. Bags out by ' + time + ', marked “Homegrown”. Need a week off? Skip it in My pickup.');
+    else if (monthlyLater) para('That was the last weekly pickup of this year’s drive. You’re on our monthly list, so we’ll email you the dates for monthly pickups.');
     else para('That was the last pickup of this year’s drive. Thanks for being part of it.');
   } else {
-    subject = 'We missed your bags on Thursday';
+    subject = 'We missed your bags on ' + fmtLong_(date).split(',')[0];
     para('Our driver came by on ' + fmtLong_(date) + ' but didn’t find bags at ' + spot + '. No problem.');
     if (next) para((once ? 'We’ve rebooked you for ' : 'We’ll try again on ') + fmtLong_(next) + '. Bags out by ' + time + ', marked “Homegrown”, and the driver will find them.');
+    else if (monthlyLater) para('That was the last weekly pickup. You’re on our monthly list, so we’ll email you the dates for monthly pickups.');
     else para('The drive has wrapped up, so we can’t come back this time. Thank you for thinking of us.');
     if (next) para('If something’s changed, you can skip that week, update where the bags go, or stop pickups in My pickup.');
   }
@@ -713,19 +757,62 @@ function parseDay_(s) {
   var days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
   return days.indexOf(String(s || '').trim().toLowerCase().slice(0, 3));
 }
+// moved_dates: "2026-12-24 > 2026-12-28, 2026-12-31 > 2027-01-04"
+function movedMap_(s) {
+  var out = {};
+  String(s.moved_dates || '').split(/[,;\n]+/).forEach(function (pair) {
+    var p = pair.split(/\s*(?:->|>|→)\s*/).map(function (x) { return x.trim(); });
+    if (p.length === 2 && isYmd_(p[0]) && isYmd_(p[1])) out[p[0]] = p[1];
+  });
+  return out;
+}
+// The weekly campaign: Thursdays from campaign_start to end_date, minus skip_dates,
+// with holiday weeks moved (moved_dates). Without an end date: 26 weeks.
 function pickupThursdays_(s) {
   var start = isYmd_(s.campaign_start) ? s.campaign_start : '2026-12-10';
   while (weekday_(start) !== 4) start = addDays_(start, 1);
   var end = isYmd_(s.end_date) ? s.end_date : addDays_(start, 7 * 26);
-  var skips = splitDates_(s.skip_dates), out = [];
-  for (var d = start; d <= end; d = addDays_(d, 7)) if (skips.indexOf(d) === -1) out.push(d);
-  return out;
+  var skips = splitDates_(s.skip_dates), moved = movedMap_(s), out = [];
+  for (var d = start; d <= end; d = addDays_(d, 7)) {
+    if (skips.indexOf(d) !== -1) continue;
+    out.push(moved[d] || d);
+  }
+  return out.sort();
 }
-// No cutoff set yet: sign-ups close at the end of the Wednesday before (stand-in, not a confirmed rule).
-function cutoffFor_(thu, s) {
-  var day = parseDay_(s.cutoff_day), time = parseTime_(s.cutoff_time) || '23:59';
-  if (day === -1) return { ymd: addDays_(thu, -1), hm: '23:59' };
-  return { ymd: addDays_(thu, -((4 - day + 7) % 7)), hm: time };
+// Monthly pickups after the campaign, only for donors with monthly_after = yes.
+function monthlyDates_(s) {
+  var last = pickupThursdays_(s).slice(-1)[0] || '';
+  return splitDates_(s.monthly_dates).filter(function (d) { return d > last; }).sort();
+}
+// Every day the team might run a route: the campaign plus the monthly dates.
+function allPickupDates_(s) {
+  return pickupThursdays_(s).concat(monthlyDates_(s));
+}
+// Sign-up cutoff for a pickup day. Normal weeks: cutoff_day + cutoff_time before the
+// Thursday. A moved holiday pickup uses holiday_cutoff_day in the week of the ORIGINAL
+// Thursday (Mon Dec 21 for Dec 24 moved to Mon Dec 28).
+// No cutoff set: sign-ups close at the end of the day before (stand-in, not a confirmed rule).
+function cutoffFor_(date, s) {
+  var moved = movedMap_(s), orig = date;
+  Object.keys(moved).forEach(function (k) { if (moved[k] === date) orig = k; });
+  var holiday = orig !== date && parseDay_(s.holiday_cutoff_day) !== -1;
+  var day = holiday ? parseDay_(s.holiday_cutoff_day) : parseDay_(s.cutoff_day);
+  var time = parseTime_(s.cutoff_time) || '23:59';
+  if (day === -1) return { ymd: addDays_(date, -1), hm: '23:59' };
+  return { ymd: addDays_(orig, -((weekday_(orig) - day + 7) % 7)), hm: time };
+}
+// "Monday, December 28 and Monday, January 4"
+function movedText_(s) {
+  var moved = movedMap_(s);
+  var list = Object.keys(moved).sort().map(function (k) { return fmtLong_(moved[k]); });
+  if (list.length < 2) return list.join('');
+  return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+}
+function spotPhrase_(spot) {
+  spot = String(spot || '');
+  if (!spot || spot === 'Other') return 'the spot you described';
+  if (/^in front of the garage$/i.test(spot)) return 'the front of your garage';
+  return 'your ' + spot.toLowerCase();
 }
 function beforeCutoff_(thu, s, now) {
   var c = cutoffFor_(thu, s);
@@ -854,6 +941,19 @@ function setup() {
   var st = sheet_(TAB.settings, ['key', 'value', 'what it is']);
   var have = st.getLastRow() > 1 ? st.getRange(2, 1, st.getLastRow() - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
   SETTINGS_SEED.forEach(function (r) { if (have.indexOf(r[0]) === -1) st.appendRow(r); });
+  // Fill in confirmed values where a row is still blank (never overwrites an edit),
+  // and swap the first version's placeholder zone list for the confirmed one.
+  var OLD_DEFAULTS = { zones: 'South, North, East, West, Downtown' };
+  var rows = st.getRange(2, 1, st.getLastRow() - 1, 3).getValues();
+  rows.forEach(function (row, i) {
+    var seed = SETTINGS_SEED.filter(function (r) { return r[0] === String(row[0]).trim(); })[0];
+    if (!seed || seed[1] === '') return;
+    var cur = cellText_(row[1]);
+    if (cur === '' || cur === OLD_DEFAULTS[seed[0]]) {
+      st.getRange(i + 2, 2).setValue(seed[1]);
+      st.getRange(i + 2, 3).setValue(seed[2]);
+    }
+  });
   st.setColumnWidth(1, 160); st.setColumnWidth(2, 320); st.setColumnWidth(3, 520);
   var tm = sheet_(TAB.team, TEAM_COLS);
   tm.getRange('C2:C').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['team', 'driver'], true).build());
@@ -868,7 +968,7 @@ function setup() {
 function sendTestEmail() {
   var me = Session.getActiveUser().getEmail();
   var s = settings_();
-  sendConfirmation_({ name: 'Test Donor', email: me, address: '123 Example St', city: 'Calgary', zone: 'South', bags: '3–5', bag_spot: 'Front step', frequency: 'Every Thursday' },
+  sendConfirmation_({ name: 'Test Donor', email: me, address: '123 Example St', city: 'Calgary', zone: 'SW', bags: '3–5', bag_spot: 'Front door', frequency: 'Every Thursday', monthly_after: true },
     'HG-TEST', firstPickup_(s, nowAB_()) || '2026-12-10', s);
   SpreadsheetApp.getUi().alert('Test email sent to ' + me + '.');
 }
@@ -876,7 +976,7 @@ function sendTestEmail() {
 function sendTestResultEmails() {
   var me = Session.getActiveUser().getEmail();
   var s = settings_(), dates = pickupThursdays_(s);
-  var d = { code: 'HG-TEST', name: 'Test Donor', email: me, bag_spot: 'Front step', frequency: 'Every Thursday', first_pickup: dates[0], skipped_dates: '', stopped_at: '' };
+  var d = { code: 'HG-TEST', name: 'Test Donor', email: me, bag_spot: 'Front door', frequency: 'Every Thursday', first_pickup: dates[0], skipped_dates: '', stopped_at: '', monthly_after: 'no' };
   sendPickupResult_(d, dates[0], 'collected', 4, s);
   sendPickupResult_(d, dates[0], 'bags_not_out', '', s);
   SpreadsheetApp.getUi().alert('Test thank-you and rebook emails sent to ' + me + '.');
@@ -884,12 +984,20 @@ function sendTestResultEmails() {
 
 // After the campaign: blanks names, emails, addresses and notes in Signups.
 // Keeps code, city, zone, bags and dates for totals. Newsletter opt-ins (their own tab) are kept.
+// Donors still on monthly pickups (monthly_after = yes, not stopped) are kept until they stop;
+// run this again later to clear them.
 function purgePersonalData() {
   var ui = SpreadsheetApp.getUi();
-  var ok = ui.alert('Delete personal data?', 'This blanks every name, email, address and driver note in the Signups tab. It can\'t be undone. Newsletter opt-ins are kept.', ui.ButtonSet.YES_NO);
+  var ok = ui.alert('Delete personal data?', 'This blanks every name, email, address and driver note in the Signups tab, except donors still on monthly pickups. It can\'t be undone. Newsletter opt-ins are kept.', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
   var sh = sheet_(TAB.signups, SIGNUP_COLS), n = sh.getLastRow() - 1;
   if (n < 1) return;
-  ['name', 'email', 'address', 'note'].forEach(function (c) { sh.getRange(2, col_(c), n, 1).clearContent(); });
-  ui.alert('Done. Personal data removed from ' + n + ' sign-ups.');
+  var rows = sh.getRange(2, 1, n, SIGNUP_COLS.length).getValues(), cleared = 0, kept = 0;
+  rows.forEach(function (r, i) {
+    var monthly = String(r[col_('monthly_after') - 1]) === 'yes' && !r[col_('stopped_at') - 1];
+    if (monthly) { kept++; return; }
+    ['name', 'email', 'address', 'note'].forEach(function (c) { sh.getRange(i + 2, col_(c)).clearContent(); });
+    cleared++;
+  });
+  ui.alert('Done. Personal data removed from ' + cleared + ' sign-ups.' + (kept ? ' Kept ' + kept + ' donors who are still on monthly pickups.' : ''));
 }

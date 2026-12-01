@@ -76,22 +76,45 @@
     return String(s.skip_dates || '').split(/[\s,;]+/).filter(isYmd);
   }
 
-  // Every pickup Thursday in the campaign (minus skip_dates). Without an end date: 26 weeks.
+  // moved_dates: "2026-12-24 > 2026-12-28, 2026-12-31 > 2027-01-04" -> { '2026-12-24': '2026-12-28', ... }
+  function movedMap(s) {
+    var out = {};
+    String(s.moved_dates || '').split(/[,;\n]+/).forEach(function (pair) {
+      var p = pair.split(/\s*(?:->|>|→)\s*/).map(function (x) { return x.trim(); });
+      if (p.length === 2 && isYmd(p[0]) && isYmd(p[1])) out[p[0]] = p[1];
+    });
+    return out;
+  }
+  HG.movedMap = movedMap;
+
+  // Every pickup day in the campaign: Thursdays from campaign_start to end_date, minus
+  // skip_dates, with holiday weeks moved (moved_dates). Without an end date: 26 weeks.
+  // Monthly pickups after the campaign (monthly_dates) are NOT in this list: they're
+  // only for donors who opted in, and a new sign-up never starts on one.
   HG.pickupThursdays = function (s) {
     var start = isYmd(s.campaign_start) ? s.campaign_start : '2026-12-10';
     while (weekday(start) !== 4) start = addDays(start, 1);
     var end = isYmd(s.end_date) ? s.end_date : addDays(start, 7 * 26);
-    var skips = skipList(s), out = [];
-    for (var d = start; d <= end; d = addDays(d, 7)) if (skips.indexOf(d) === -1) out.push(d);
-    return out;
+    var skips = skipList(s), moved = movedMap(s), out = [];
+    for (var d = start; d <= end; d = addDays(d, 7)) {
+      if (skips.indexOf(d) !== -1) continue;
+      out.push(moved[d] || d);
+    }
+    return out.sort();
   };
 
-  // Sign-up cutoff for a given Thursday. With no cutoff set yet, the fallback is
-  // the end of the Wednesday before (a technical stand-in, not a confirmed rule).
-  HG.cutoffFor = function (thu, s) {
-    var day = parseDay(s.cutoff_day), time = parseTime(s.cutoff_time) || '23:59';
-    if (day === -1) return { ymd: addDays(thu, -1), hm: '23:59' };
-    return { ymd: addDays(thu, -((4 - day + 7) % 7)), hm: time };
+  // Sign-up cutoff for a pickup day. Normal weeks: cutoff_day + cutoff_time before the
+  // Thursday. A moved holiday pickup uses holiday_cutoff_day in the week of the
+  // ORIGINAL Thursday (Mon Dec 21 for Dec 24 moved to Mon Dec 28).
+  // With no cutoff set: the end of the day before (a stand-in, not a confirmed rule).
+  HG.cutoffFor = function (date, s) {
+    var moved = movedMap(s), orig = date;
+    Object.keys(moved).forEach(function (k) { if (moved[k] === date) orig = k; });
+    var holiday = orig !== date && parseDay(s.holiday_cutoff_day) !== -1;
+    var day = holiday ? parseDay(s.holiday_cutoff_day) : parseDay(s.cutoff_day);
+    var time = parseTime(s.cutoff_time) || '23:59';
+    if (day === -1) return { ymd: addDays(date, -1), hm: '23:59' };
+    return { ymd: addDays(orig, -((weekday(orig) - day + 7) % 7)), hm: time };
   };
   HG.beforeCutoff = function (thu, s, now) {
     now = now || HG.nowAB();
@@ -102,6 +125,14 @@
     var list = HG.pickupThursdays(s);
     for (var i = 0; i < list.length; i++) if (HG.beforeCutoff(list[i], s, now)) return list[i];
     return null;
+  };
+
+  // "Front door" -> "your front door", "In front of the garage" -> "the front of your garage"
+  HG.spotPhrase = function (spot) {
+    spot = String(spot || '');
+    if (!spot || spot === 'Other') return 'the spot you described';
+    if (/^in front of the garage$/i.test(spot)) return 'the front of your garage';
+    return 'your ' + spot.toLowerCase();
   };
 
   HG.fmtShort = function (ymd) { // "Thu · Dec 10"
@@ -121,6 +152,20 @@
     if (day === -1) return '';
     var t = parseTime(s.cutoff_time);
     return DAYS[day] + (t ? ' at ' + prettyTime(t) : '');
+  };
+  // "Monday at 6 pm" for the moved holiday weeks ('' if none are set)
+  HG.holidayCutoffText = function (s) {
+    var day = parseDay(s.holiday_cutoff_day);
+    if (day === -1 || !Object.keys(movedMap(s)).length) return '';
+    var t = parseTime(s.cutoff_time);
+    return DAYS[day] + (t ? ' at ' + prettyTime(t) : '');
+  };
+  // "Monday, December 28 and Monday, January 4" ('' if no holiday weeks are moved)
+  HG.movedText = function (s) {
+    var moved = movedMap(s);
+    var list = Object.keys(moved).sort().map(function (k) { return HG.fmtLong(moved[k]); });
+    if (list.length < 2) return list.join('');
+    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
   };
 
   /* ---------- settings: config.js defaults + Sheet "Settings" tab ---------- */
@@ -198,10 +243,19 @@
       el.textContent = v;
     });
 
-    var cutoff = HG.cutoffText(s);
+    var cutoff = HG.cutoffText(s), holidayCutoff = HG.holidayCutoffText(s);
     HG.$$('[data-cutoff]').forEach(function (el) {
       if (!el.hasAttribute('data-placeholder')) el.setAttribute('data-placeholder', el.textContent);
       el.textContent = cutoff || el.getAttribute('data-placeholder');
+    });
+    HG.$$('[data-holiday-cutoff]').forEach(function (el) {
+      el.textContent = holidayCutoff ? ' (' + holidayCutoff + ' in the two holiday weeks)' : '';
+    });
+    var moved = HG.movedText(s);
+    HG.$$('[data-holiday]').forEach(function (el) {
+      el.hidden = !moved;
+      var slot = el.querySelector('[data-holiday-dates]');
+      if (slot) slot.textContent = moved;
     });
 
     var next = HG.firstPickup(s);

@@ -4,7 +4,7 @@
   var HG = window.HG, $ = HG.$, $$ = HG.$$, esc = HG.esc;
   var SESSION_KEY = 'hg-mypickup';
   var BAGS = ['1–2', '3–5', '6–10', '10+'];
-  var SPOTS = [['Front step', 'Front step'], ['Side door', 'Side door'], ['Back gate / alley', 'Back gate / alley'], ['Garage pad', 'Garage pad'], ['Other', 'Other (add a note)']];
+  var SPOTS = [['Front door', 'Front door'], ['In front of the garage', 'In front of the garage'], ['Other', 'Other (add a note)']];
   var TRACK = [['registered', 'Signed up'], ['confirmed', 'Confirmed'], ['collected', 'Collected'], ['counted', 'Counted']];
   var OUTCOME = { collected: 'Collected', counted: 'Counted', bags_not_out: 'Bags not out', skipped: 'Skipped' };
 
@@ -32,7 +32,7 @@
       .map(function (d) { return { date: d, skipped: false, locked: !HG.beforeCutoff(d, s, now) }; });
     return {
       code: code, status: 'confirmed', name: 'Sample Donor', email: email, address: '123 Sample St SW',
-      city: 'Calgary', zone: 'South', bags: '3–5', bag_spot: 'Front step', frequency: 'Every Thursday', note: '',
+      city: 'Calgary', zone: 'SW', bags: '3–5', bag_spot: 'Front door', frequency: 'Every Thursday', monthly_after: false, note: '',
       first_pickup: first, newsletter: false, stopped: false, upcoming: up, history: [], preview: true
     };
   }
@@ -40,7 +40,8 @@
     var p = JSON.parse(JSON.stringify(profile));
     if (action === 'skip' || action === 'unskip') p.upcoming.forEach(function (u) { if (u.date === payload.date) u.skipped = action === 'skip'; });
     if (action === 'update') Object.keys(payload.changes).forEach(function (k) { p[k] = payload.changes[k]; });
-    if (action === 'update' && p.frequency === 'Just once') p.upcoming = p.upcoming.slice(0, 1);
+    if (action === 'update' && p.frequency === 'Just once') { p.upcoming = p.upcoming.slice(0, 1); p.monthly_after = false; }
+    if (action === 'update' && p.city === 'Red Deer') p.zone = 'Red Deer';
     if (action === 'newsletter') p.newsletter = payload.subscribe;
     if (action === 'stop') { p.stopped = true; p.upcoming = []; }
     return Promise.resolve({ ok: true, profile: p });
@@ -132,7 +133,7 @@
       return '<li class="' + cls + '"' + (i === stage ? ' aria-current="step"' : '') + '>' + t[1] + '</li>';
     }).join('') + '</ol>';
     var note = '';
-    if (p.status === 'bags_not_out') note = '<p style="margin: 12px 0 0; color: #f4f3da">Last Thursday we didn’t find bags out. No problem: we’ll try again next week.</p>';
+    if (p.status === 'bags_not_out') note = '<p style="margin: 12px 0 0; color: #f4f3da">Last pickup we didn’t find bags out. No problem: we’ll try again next time.</p>';
 
     $('#mp-summary').innerHTML =
       (p.preview ? '<div class="hg-alert" style="margin-bottom: 28px; max-width: 760px"><strong>Preview only</strong>My pickup isn’t connected to the Google Sheet yet, so this is sample data.</div>' : '') +
@@ -147,7 +148,7 @@
 
     var cards = '';
 
-    // Upcoming Thursdays
+    // Upcoming pickups
     if (!p.stopped) {
       var rows = (p.upcoming || []).map(function (u) {
         var right = u.locked
@@ -157,9 +158,10 @@
             : '<button type="button" class="hg-button hg-button--ghost hg-button--small" data-skip="' + u.date + '" aria-label="Skip ' + esc(HG.fmtLong(u.date)) + '">Skip this week</button>';
         return '<li><span class="hg-when">' + esc(HG.fmtShort(u.date)) + '</span><span style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">' + right + '</span></li>';
       }).join('');
-      cards += card('Upcoming Thursdays',
+      cards += card('Upcoming pickups',
         (rows ? '<ul class="hg-rows">' + rows + '</ul>' : '<p style="margin: 0">No more pickups on your schedule.</p>') +
-        '<p class="hg-hint" style="margin: 16px 0 0">' + (p.frequency === 'Just once' ? 'You chose a one-time pickup. Switch to every Thursday under Your details.' : 'Skip any week before its sign-up cutoff. “Locked in” means the route is set; just leave no bags out.') + '</p>');
+        '<p class="hg-hint" style="margin: 16px 0 0">' + (p.frequency === 'Just once' ? 'You chose a one-time pickup. Switch to every Thursday under Your details.' : 'Skip any week before its sign-up cutoff. “Locked in” means the route is set; just leave no bags out.' +
+          (p.monthly_after ? ' After January you’re on the monthly list, and those dates show here once they’re set.' : '')) + '</p>');
     }
 
     // Past pickups
@@ -167,7 +169,7 @@
       return '<li><span class="hg-when">' + esc(HG.fmtShort(h.date)) + '</span><span>' + esc(OUTCOME[h.outcome] || h.outcome) +
         (h.bags ? ' · <strong>' + esc(h.bags) + (String(h.bags) === '1' ? ' bag' : ' bags') + '</strong>' : '') + '</span></li>';
     }).join('');
-    cards += card('Past pickups', hist ? '<ul class="hg-rows">' + hist + '</ul>' : '<p style="margin: 0">Nothing yet. After each Thursday we log your bags here.</p>');
+    cards += card('Past pickups', hist ? '<ul class="hg-rows">' + hist + '</ul>' : '<p style="margin: 0">Nothing yet. After each pickup we log your bags here.</p>');
 
     // Details
     cards += card('Your details', editing ? detailsForm(p) : detailsView(p), ' id="mp-details"');
@@ -192,7 +194,9 @@
 
   function detailsView(p) {
     var rows = [['Name', p.name], ['Address', p.address], ['City', p.city], ['Area', p.zone], ['Bags', p.bags],
-      ['Bags left at', p.bag_spot === 'Other' ? 'Other' : p.bag_spot], ['How often', p.frequency], ['Driver note', p.note || '—']];
+      ['Bags left at', p.bag_spot === 'Other' ? 'Other' : p.bag_spot], ['How often', p.frequency]];
+    if (p.frequency !== 'Just once') rows.push(['After January', p.monthly_after ? 'Monthly pickups' : 'Stop when the drive wraps']);
+    rows.push(['Driver note', p.note || '—']);
     return '<dl class="hg-dl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl>' +
       '<p style="margin: 20px 0 0"><button type="button" class="hg-button hg-button--ghost hg-button--small" data-edit>Edit details</button></p>';
   }
@@ -204,17 +208,24 @@
   }
 
   function detailsForm(p) {
+    // Calgary areas. Red Deer is one area, so the menu hides for Red Deer.
     var zones = String(HG.settings.zones || '').split(/\s*[,\n]\s*/).filter(Boolean);
-    if (zones.indexOf(p.zone) === -1) zones.unshift(p.zone);
+    var rd = p.city === 'Red Deer';
+    var zoneOpts = (zones.indexOf(p.zone) === -1 ? '<option value="">Choose your area</option>' : '') +
+      zones.map(function (z) { return '<option' + (z === p.zone ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('');
+    var spots = SPOTS.slice();
+    if (p.bag_spot && !spots.some(function (o) { return o[0] === p.bag_spot; })) spots.unshift([p.bag_spot, p.bag_spot]);
     return '<form id="mp-edit" novalidate style="display: flex; flex-direction: column; gap: 20px">' +
       '<div class="hg-field"><label for="mp-addr">Pickup address</label><input class="hg-input" id="mp-addr" name="address" autocomplete="street-address" value="' + esc(p.address) + '" required aria-describedby="mp-addr-err"><span class="hg-error" id="mp-addr-err"></span></div>' +
       '<fieldset class="hg-fieldset"><legend class="hg-legend">City</legend>' + chips('city', ['Calgary', 'Red Deer'], p.city) + '</fieldset>' +
-      '<div class="hg-field"><label for="mp-zone">Area of the city</label><select class="hg-input" id="mp-zone" name="zone">' +
-        zones.map(function (z) { return '<option' + (z === p.zone ? ' selected' : '') + '>' + esc(z) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="hg-field" id="mp-zone-field"' + (rd ? ' hidden' : '') + '><label for="mp-zone">Area of the city</label><select class="hg-input" id="mp-zone" name="zone" aria-describedby="mp-zone-err">' +
+        zoneOpts + '</select><span class="hg-error" id="mp-zone-err"></span></div>' +
       '<fieldset class="hg-fieldset"><legend class="hg-legend">Roughly how many bags?</legend>' + chips('bags', BAGS, p.bags) + '</fieldset>' +
       '<div class="hg-field"><label for="mp-spot">Where will the bags be?</label><select class="hg-input" id="mp-spot" name="bag_spot">' +
-        SPOTS.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === p.bag_spot ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
-      '<fieldset class="hg-fieldset"><legend class="hg-legend">How often?</legend>' + chips('frequency', ['Every Thursday', 'Just once'], p.frequency) + '</fieldset>' +
+        spots.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === p.bag_spot ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></div>' +
+      '<fieldset class="hg-fieldset"><legend class="hg-legend">How often?</legend>' + chips('frequency', ['Every Thursday', 'Just once'], p.frequency) +
+        '<label id="mp-monthly-field" style="display: flex; gap: 14px; align-items: flex-start; min-height: 44px; margin-top: 12px; cursor: pointer"' + (p.frequency === 'Just once' ? ' hidden' : '') + '><input type="checkbox" name="monthly_after"' + (p.monthly_after ? ' checked' : '') + ' style="width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: #ce5352"><span><span style="font-weight: 700">Keep going after January, once a month</span><span class="hg-hint" style="display: block">We’ll email you the monthly dates, and keep your address only while monthly pickups continue.</span></span></label>' +
+        '</fieldset>' +
       '<div class="hg-field"><label for="mp-note">Note for the driver <span style="font-weight: 400; color: #33405a">(optional)</span></label><textarea class="hg-input" id="mp-note" name="note" maxlength="500" rows="3" aria-describedby="mp-note-err">' + esc(p.note) + '</textarea><span class="hg-error" id="mp-note-err"></span></div>' +
       '<div class="hg-actions"><button type="submit" class="hg-button hg-button--small">Save changes</button><button type="button" class="hg-linkbtn" data-cancel>Cancel</button></div>' +
       '</form>';
@@ -241,7 +252,7 @@
       session(null); creds = null; profile = null;
       $('#mp-profile').hidden = true; $('#mp-summary').hidden = true; $('#mp-lookup').hidden = false;
       $('#mp-title').textContent = 'Your pickups, your way';
-      $('#mp-intro').textContent = 'See your Thursdays, skip a week, update your details or stop pickups.';
+      $('#mp-intro').textContent = 'See your pickup days, skip a week, update your details or stop pickups.';
       $('#mp-email').value = ''; $('#mp-code').focus();
       return;
     }
@@ -263,9 +274,15 @@
     var f = e.target, radio = function (n) { var el = f.querySelector('input[name="' + n + '"]:checked'); return el ? el.value : ''; };
     var changes = {
       address: f.elements.address.value.trim(), city: radio('city'), zone: f.elements.zone.value,
-      bags: radio('bags'), bag_spot: f.elements.bag_spot.value, frequency: radio('frequency'), note: f.elements.note.value.trim()
+      bags: radio('bags'), bag_spot: f.elements.bag_spot.value, frequency: radio('frequency'), note: f.elements.note.value.trim(),
+      monthly_after: radio('frequency') !== 'Just once' && f.elements.monthly_after.checked
     };
+    if (changes.city === 'Red Deer') changes.zone = 'Red Deer';
     var addrBad = changes.address.length < 5, noteBad = changes.bag_spot === 'Other' && !changes.note;
+    var zoneBad = !changes.zone || (changes.city !== 'Red Deer' && changes.zone === 'Red Deer');
+    $('#mp-zone-err').textContent = zoneBad ? 'Choose the area of the city you’re in.' : '';
+    f.elements.zone.toggleAttribute('aria-invalid', zoneBad);
+    if (zoneBad) return f.elements.zone.focus();
     $('#mp-addr-err').textContent = addrBad ? 'Enter the street address we should pick up from.' : '';
     $('#mp-note-err').textContent = noteBad ? 'You chose “Other”: tell the driver where to find your bags.' : '';
     f.elements.address.toggleAttribute('aria-invalid', addrBad);
@@ -278,6 +295,20 @@
   }
 
   function onChange(e) {
+    var ed = e.target && e.target.form && e.target.form.id === 'mp-edit' ? e.target.form : null;
+    if (ed && e.target.name === 'city') {
+      var rd = e.target.value === 'Red Deer', zf = $('#mp-zone-field'), zs = ed.elements.zone;
+      zf.hidden = rd;
+      if (!rd && zs.value === 'Red Deer') {
+        if (!zs.querySelector('option[value=""]')) zs.insertAdjacentHTML('afterbegin', '<option value="">Choose your area</option>');
+        zs.value = '';
+      }
+    }
+    if (ed && e.target.name === 'frequency') {
+      var once = e.target.value === 'Just once';
+      $('#mp-monthly-field').hidden = once;
+      if (once) ed.elements.monthly_after.checked = false;
+    }
     if (e.target && e.target.hasAttribute('data-newsletter')) {
       var on = e.target.checked;
       act('newsletter', { subscribe: on }, e.target, on ? 'You’re on Homegrown’s email list.' : 'You’re off Homegrown’s email list.');
